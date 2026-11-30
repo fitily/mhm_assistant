@@ -70,7 +70,7 @@ def _live_titles(dashboards: list[Dashboard], client: SupersetClient | None) -> 
 
 
 def list_dashboards(*, sync: bool = True, client: SupersetClient | None = None) -> list[Dashboard]:
-    """Dashboards du catalogue, avec le NOM défini dans Superset (le titre du catalogue sert de repli).
+    """Dashboards du catalogue. Nom = titre écrit dans dashboards.yaml s'il y en a un, sinon nom défini dans Superset.
 
     Le catalogue reste la seule source de vérité de ce qui est autorisé (clés, UUID, mots-clés) ;
     Superset ne fournit que le nom affiché. `sync=False` : aucun appel à Superset (titres du catalogue).
@@ -84,7 +84,8 @@ def with_live_titles(dashboards: list[Dashboard], *, client: SupersetClient | No
     if not dashboards:
         return dashboards
     live = _live_titles(dashboards, client)
-    return [replace(d, title=live[d.uuid]) if d.uuid in live else d for d in dashboards]
+    # Un titre écrit dans dashboards.yaml s'impose ; sinon on prend le nom défini dans Superset.
+    return [replace(d, title=live[d.uuid]) if (d.uuid in live and not d.fixed_title) else d for d in dashboards]
 
 
 def _expiry(token: str) -> int | None:

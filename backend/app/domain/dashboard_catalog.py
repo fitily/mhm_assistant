@@ -5,10 +5,11 @@ le chat et le navigateur ne peuvent donc jamais faire ouvrir un autre dashboard.
 """
 from __future__ import annotations
 
+import logging
 import re
+import threading
 import uuid
 from dataclasses import dataclass
-from functools import lru_cache
 from pathlib import Path
 
 import yaml
@@ -16,6 +17,7 @@ import yaml
 from app.core.config import get_settings
 from app.core.errors import ConfigurationError
 
+log = logging.getLogger("mhm.superset")
 _KEY = re.compile(r"^[a-z][a-z0-9_-]{1,30}$")
 
 
@@ -30,6 +32,7 @@ class Dashboard:
     uuid: str
     description: str = ""
     keywords: tuple[str, ...] = ()  # mots par lesquels l'utilisateur peut désigner ce dashboard dans le chat
+    fixed_title: bool = False  # True : `title` est écrit dans le YAML et s'impose ; False : le nom vient de Superset
 
 
 class DashboardCatalog:
@@ -76,8 +79,6 @@ def _parse(item, position: int) -> Dashboard:
         raise ConfigurationError(
             f"dashboards.yaml : clé invalide « {key} » (minuscules, chiffres, - ou _, 2 à 31 caractères)."
         )
-    if not title:
-        raise ConfigurationError(f"dashboards.yaml : le dashboard « {key} » n'a pas de titre.")
     try:
         normalized = str(uuid.UUID(raw_uuid))
     except ValueError:
@@ -86,10 +87,41 @@ def _parse(item, position: int) -> Dashboard:
     if not isinstance(raw_keywords, list):
         raise ConfigurationError(f"dashboards.yaml : « keywords » de « {key} » doit être une liste.")
     keywords = tuple(str(k).strip() for k in raw_keywords if str(k).strip())
-    return Dashboard(key=key, title=title, uuid=normalized,
+    # Titre écrit dans le YAML : il s'impose. Sans titre : le nom est lu dans Superset (la clé sert de repli).
+    return Dashboard(key=key, title=title or key, uuid=normalized, fixed_title=bool(title),
                      description=str(item.get("description", "")).strip(), keywords=keywords)
 
 
-@lru_cache(maxsize=1)
+_cache_lock = threading.Lock()
+_cached: tuple[Path, int, DashboardCatalog] | None = None  # (fichier, date de modification, catalogue)
+
+
 def get_catalog() -> DashboardCatalog:
-    return DashboardCatalog.from_file(get_settings().dashboards_path)
+    """Catalogue lu dans le YAML, relu automatiquement dès que le fichier change (pas de redémarrage).
+
+    Si le fichier modifié est invalide, on garde le dernier catalogue valide et l'erreur est journalisée.
+    """
+    global _cached
+    path = Path(get_settings().dashboards_path)
+    with _cache_lock:
+        try:
+            mtime = path.stat().st_mtime_ns
+        except OSError:
+            mtime = -1
+        if _cached and _cached[0] == path and _cached[1] == mtime:
+            return _cached[2]
+        try:
+            catalog = DashboardCatalog.from_file(path)
+        except ConfigurationError as exc:
+            if _cached and _cached[0] == path:
+                log.error("%s : fichier invalide, ancien catalogue conservé.", exc)
+                return _cached[2]
+            raise
+        _cached = (path, mtime, catalog)
+        return catalog
+
+
+def clear_catalog_cache() -> None:
+    global _cached
+    with _cache_lock:
+        _cached = None

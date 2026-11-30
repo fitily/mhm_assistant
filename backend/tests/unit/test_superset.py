@@ -13,7 +13,7 @@ from app.core.errors import (
     SupersetUnavailable,
 )
 from app.core.security import Principal
-from app.domain.dashboard_catalog import DashboardCatalog, UnknownDashboard
+from app.domain.dashboard_catalog import Dashboard, DashboardCatalog, UnknownDashboard, clear_catalog_cache, get_catalog
 from app.infrastructure.superset.client import SupersetClient
 from app.services import superset_service
 
@@ -47,7 +47,6 @@ def test_catalog_rejects_unknown_key(tmp_path):
 
 @pytest.mark.parametrize("entry", [
     "{key: Visite, title: V, uuid: %s}" % UUID_A,        # majuscule interdite
-    "{key: visite, title: '', uuid: %s}" % UUID_A,       # titre vide
     "{key: visite, title: V, uuid: pas-un-uuid}",        # UUID invalide
 ])
 def test_catalog_rejects_invalid_entries(tmp_path, entry):
@@ -266,9 +265,12 @@ def fresh_cache():
 
 def test_service_shows_superset_names_and_follows_renames(fresh_cache, monkeypatch):
     stub = StubTitles({UUID_A: "Nouveau nom Superset"})
+    monkeypatch.setattr(superset_service, "get_catalog", lambda: DashboardCatalog([
+        Dashboard("visite", "visite", UUID_A), Dashboard("medicale", "Mon titre YAML", UUID_B, fixed_title=True)]))
+    stub.titles[UUID_B] = "Nom Superset ignoré"
     names = {d.key: d.title for d in superset_service.list_dashboards(client=stub)}
-    assert names["visite"] == "Nouveau nom Superset"      # nom Superset
-    assert names["medicale"] == "HMH_Medical_Dashboard"   # absent de Superset : repli sur le catalogue
+    assert names["visite"] == "Nouveau nom Superset"      # pas de titre dans le YAML : nom Superset
+    assert names["medicale"] == "Mon titre YAML"          # titre écrit dans le YAML : il s'impose
     # résultat mis en cache ; après expiration, un renommage est repris
     superset_service.list_dashboards(client=stub)
     assert stub.calls == 1
@@ -289,3 +291,25 @@ def test_service_without_sync_never_calls_superset(fresh_cache):
     stub = StubTitles({UUID_A: "X"})
     assert superset_service.list_dashboards(sync=False, client=stub)[0].title == "AI-assistant-dashboard"
     assert stub.calls == 0
+
+
+# ----- dashboards.yaml : relu quand le fichier change ----------------------------------------
+def test_catalog_reloads_when_yaml_changes(tmp_path, monkeypatch):
+    from app.core.config import get_settings
+    path = write_yaml(tmp_path, f"dashboards:\n  - {{key: visite, title: Ancien, uuid: {UUID_A}}}\n")
+    monkeypatch.setenv("DASHBOARDS_FILE", str(path))
+    get_settings.cache_clear()
+    clear_catalog_cache()
+    try:
+        assert get_catalog().get("visite").title == "Ancien"
+        path.write_text(f"dashboards:\n  - {{key: visite, title: Nouveau, uuid: {UUID_A}}}\n", encoding="utf-8")
+        import os
+        st = path.stat()
+        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 5_000_000_000))
+        assert get_catalog().get("visite").title == "Nouveau"          # sans redémarrage
+        path.write_text("dashboards: [oups", encoding="utf-8")
+        os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 10_000_000_000))
+        assert get_catalog().get("visite").title == "Nouveau"          # fichier cassé : dernier catalogue valide
+    finally:
+        get_settings.cache_clear()
+        clear_catalog_cache()
