@@ -1,13 +1,19 @@
-# Catalogue des dashboards Superset que l'assistant a le droit d'afficher.
-# Seuls ceux listés ici peuvent être ouverts : ni le chat, ni le navigateur ne peuvent en demander un autre.
+# Surcharges FACULTATIVES des dashboards Superset.
 #
-#   key         identifiant court choisi par nous (minuscules, chiffres, - ou _)
-#   title       nom de REPLI : le nom affiché est lu dans Superset (renommer un dashboard dans Superset
-#               suffit, sans toucher à ce fichier). Ce titre ne sert que si Superset est injoignable
-#               ou si le compte technique ne voit pas ce dashboard.
-#   uuid        UUID d'intégration (Superset : dashboard > ⋯ > Embed dashboard). Pas un secret.
-#   description phrase courte (affichée dans l'interface)
+# La liste des dashboards est synchronisée AUTOMATIQUEMENT avec Apache Superset (backend/app/services/dashboard_sync.py) :
+# tout dashboard publié et intégré (« Embed dashboard ») apparaît tout seul dans la page Analytics et dans le chat,
+# avec son nom, ses catégories (tags) et son contenu (graphiques) ; un renommage ou une suppression dans Superset
+# est repris en ~30 secondes, sans redémarrage. Il n'y a RIEN à ajouter ici pour un nouveau dashboard.
+#
+# Ce fichier sert seulement à personnaliser un dashboard précis (associé par son uuid) :
+#   uuid        UUID d'intégration (Superset : dashboard > ⋯ > Embed dashboard). Obligatoire. Pas un secret.
+#   key         identifiant court lisible (minuscules, chiffres, - ou _) au lieu de la clé automatique d-xxxxxxxxxxxx
+#   title       OPTIONNEL. S'il est écrit, il s'impose (le renommage dans Superset n'est alors plus repris) ;
+#               le supprimer pour suivre automatiquement le nom défini dans Superset.
+#   description phrase courte (affichée dans l'interface et par le chat)
 #   keywords    mots par lesquels on peut désigner ce dashboard dans le chat (optionnel, sans accent obligatoire)
+# Une entrée dont l'uuid n'existe plus (ou n'est plus publié) dans Superset est ignorée.
+# Si Superset est injoignable depuis le démarrage, ce fichier sert de liste de repli.
 dashboards:
   - key: visite
     title: Admission (visit) dashboard

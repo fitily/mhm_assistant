@@ -4,7 +4,7 @@
 //  - le dashboard affiché est dans le store (stores/dashboards.js) : le chat peut l'ouvrir, le changer
 //    ou le fermer ; l'URL (?d=clé) le reflète (lien partageable, retour arrière)
 //  - composables/useSupersetEmbed monte le dashboard dans <DashboardViewport>
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useDashboardStore } from '@/stores/dashboards'
@@ -14,7 +14,7 @@ import StatTile from '@/components/ui/StatTile.vue'
 import DashboardSwitcher from '@/components/analytics/DashboardSwitcher.vue'
 import DashboardViewport from '@/components/analytics/DashboardViewport.vue'
 import { useSupersetEmbed } from '@/composables/useSupersetEmbed'
-import { listDashboards, SUPERSET_LIVE } from '@/services/analytics'
+import { getDashboardSync, listDashboards, SUPERSET_LIVE } from '@/services/analytics'
 import { listKpis } from '@/services/kpis'
 import { formatNumber, formatTrend } from '@/utils/format'
 
@@ -27,6 +27,17 @@ const dashboards = ref([])
 const listState = ref('loading') // loading | ready | error
 const listError = ref('')
 const viewport = ref(null)
+
+// Synchronisation avec Superset : la liste est relue toute seule (ajout, renommage, suppression de dashboards).
+const SYNC_INTERVAL_MS = 30_000
+const sync = ref({ source: 'superset', synced_at: null, stale: false })
+const syncWarning = computed(() => {
+  if (sync.value.source === 'catalog') return 'Superset could not be reached: the list below comes from the local catalogue and may be incomplete.'
+  if (!sync.value.stale) return ''
+  const when = sync.value.synced_at ? new Date(sync.value.synced_at * 1000).toLocaleString() : 'unknown'
+  return `The dashboard list could not be refreshed from Superset (last sync: ${when}). It may be out of date.`
+})
+let syncTimer = null
 
 // Indicateurs clés (GET /v1/kpis). Un indicateur en panne s'affiche « Unavailable » sans bloquer les autres.
 const kpis = ref([])
@@ -74,10 +85,43 @@ async function load() {
   try {
     dashboards.value = await listDashboards({ token: auth.token })
     listState.value = 'ready'
+    loadSync()
   } catch (err) {
     if (err?.status === 401) auth.logout()
     listError.value = err?.message || ''
     listState.value = 'error'
+  }
+}
+
+async function loadSync() {
+  try {
+    sync.value = await getDashboardSync({ token: auth.token })
+  } catch {
+    /* l'état de synchro est un plus : son échec ne bloque pas la page */
+  }
+}
+
+// Relecture silencieuse (sans écran de chargement) : nouveaux dashboards, noms modifiés, dashboards supprimés.
+async function refreshList() {
+  if (!SUPERSET_LIVE || listState.value !== 'ready' || document.hidden) return
+  try {
+    dashboards.value = await listDashboards({ token: auth.token })
+    await loadSync()
+    reconcileSelection()
+  } catch (err) {
+    if (err?.status === 401) auth.logout()
+    else sync.value = { ...sync.value, stale: true } // backend injoignable : on garde la liste mais on prévient
+  }
+}
+
+// Le dashboard affiché a-t-il été supprimé dans Superset ? On passe au premier restant. Liste vide au départ ? On ouvre le premier.
+function reconcileSelection() {
+  if (dash.current && !dashboards.value.some((d) => d.key === dash.current)) {
+    const next = dashboards.value[0]?.key
+    if (next) dash.open(next, { remember: false })
+    else dash.current = null
+  } else if (!dash.current) {
+    initSelection()
   }
 }
 
@@ -130,6 +174,12 @@ onMounted(() => {
   dash.closed = false // une nouvelle visite de la page ne reste pas « fermée »
   load()
   loadKpis()
+  syncTimer = setInterval(refreshList, SYNC_INTERVAL_MS)
+  document.addEventListener('visibilitychange', refreshList) // retour sur l'onglet : liste remise à jour tout de suite
+})
+onBeforeUnmount(() => {
+  clearInterval(syncTimer)
+  document.removeEventListener('visibilitychange', refreshList)
 })
 </script>
 
@@ -144,6 +194,8 @@ onMounted(() => {
         <span class="status" :class="{ on: connection.on }"><i aria-hidden="true" />{{ connection.text }}</span>
       </template>
     </PageHeader>
+
+    <p v-if="syncWarning" class="sync-warning" role="status">{{ syncWarning }}</p>
 
     <!-- Indicateurs clés : calculés par le backend (GET /v1/kpis) -->
     <section class="kpis" aria-label="Key indicators" :aria-busy="kpiState === 'loading'">
@@ -207,6 +259,15 @@ onMounted(() => {
 .status.on {
   background: var(--success-bg);
   color: var(--success);
+}
+.sync-warning {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--warning-bg);
+  color: var(--warning);
+  font-size: 0.88rem;
+  font-weight: 600;
 }
 .kpis {
   display: grid;

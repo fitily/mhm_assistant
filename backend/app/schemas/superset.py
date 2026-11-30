@@ -9,6 +9,17 @@ class DashboardOut(BaseModel):
     title: str
     description: str = ""
     available: bool = True
+    tags: list[str] = []      # catégories (tags Superset)
+    charts: list[str] = []    # contenu : graphiques du dashboard
+    is_new: bool = False      # ajouté récemment dans Superset
+
+
+class DashboardSyncOut(BaseModel):
+    """État de la synchronisation avec Superset (la page Analytics avertit si la liste peut être périmée)."""
+    source: str               # "superset" | "catalog" (repli : Superset n'a jamais répondu)
+    synced_at: int | None = None  # dernière synchronisation réussie (horodatage Unix)
+    stale: bool = False
+    count: int = 0
 
 
 class GuestTokenRequest(BaseModel):

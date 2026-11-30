@@ -22,12 +22,15 @@ class StubClient:
             raise self.error
         return self.token
 
+    def list_embedded_dashboards(self):  # pas de synchronisation dans ces tests : repli sur le YAML
+        raise SupersetUnavailable("test")
+
 
 @pytest.fixture(autouse=True)
-def fresh_titles():
-    superset_service.clear_title_cache()
+def fresh_sync():
+    superset_service.clear_sync_cache()
     yield
-    superset_service.clear_title_cache()
+    superset_service.clear_sync_cache()
 
 
 @pytest.fixture

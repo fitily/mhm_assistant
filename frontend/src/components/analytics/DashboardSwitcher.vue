@@ -1,5 +1,5 @@
 <script setup>
-// Onglets de sélection du tableau de bord. Reçoit la liste (catalogue) et émet la clé choisie.
+// Onglets de sélection du tableau de bord. Reçoit la liste (synchronisée avec Superset) et émet la clé choisie.
 defineProps({
   dashboards: { type: Array, required: true }, // [{ key, title, available }]
   modelValue: { type: String, default: null },
@@ -21,6 +21,7 @@ const emit = defineEmits(['update:modelValue'])
     >
       {{ d.title }}
       <span v-if="!d.available" class="soon">Soon</span>
+      <span v-else-if="d.is_new" class="fresh">New</span>
     </button>
   </div>
 </template>
@@ -57,6 +58,15 @@ const emit = defineEmits(['update:modelValue'])
   background: var(--surface);
   color: var(--mhm-blue-dark);
   box-shadow: var(--shadow-sm);
+}
+.fresh {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--mhm-blue-50);
+  color: var(--mhm-blue-dark);
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
 }
 .soon {
   padding: 1px 7px;

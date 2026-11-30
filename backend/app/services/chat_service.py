@@ -13,7 +13,6 @@ from app.core.config import debug_trace, get_settings
 from app.core.dictionary import approved_views
 from app.core.errors import ConfigurationError
 from app.domain import dashboard_intent, permissions, prompts, router
-from app.domain.dashboard_catalog import get_catalog
 from app.domain.formatting import format_history
 from app.domain.models import AnswerResult
 from app.domain.periods import normalize_question, parse_period
@@ -71,9 +70,9 @@ def _dashboard_command(question: str, language: str, role: str | None, history=N
     Si le catalogue est illisible, le chat continue de fonctionner normalement.
     """
     try:
-        dashboards = get_catalog().all()
-        if role in (None, "admin"):  # noms synchronisés avec Superset ; le médecin (refusé) ne déclenche aucun appel
-            dashboards = superset_service.with_live_titles(dashboards)
+        # Liste synchronisée avec Superset (la même que la page Analytics) ; le médecin, refusé de toute façon,
+        # ne déclenche aucun appel à Superset.
+        dashboards = superset_service.list_dashboards(sync=role in (None, "admin"))
     except ConfigurationError as exc:
         log.error("Catalogue de dashboards indisponible : %s", exc)
         return None
@@ -84,7 +83,7 @@ def _dashboard_command(question: str, language: str, role: str | None, history=N
     if role is not None and not permissions.is_allowed(role, dashboard_answers.MODE):
         return AnswerResult(MODE_FORBIDDEN[dashboard_answers.MODE][language], "CHAT",
                             audit_stage=f"forbidden:{dashboard_answers.MODE}")
-    return dashboard_answers.build(command, language)
+    return dashboard_answers.build(command, language, superset_service.sync_info())
 
 
 def _docs(

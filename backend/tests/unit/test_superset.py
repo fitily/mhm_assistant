@@ -15,7 +15,7 @@ from app.core.errors import (
 from app.core.security import Principal
 from app.domain.dashboard_catalog import Dashboard, DashboardCatalog, UnknownDashboard, clear_catalog_cache, get_catalog
 from app.infrastructure.superset.client import SupersetClient
-from app.services import superset_service
+from app.services import dashboard_sync, superset_service
 
 UUID_A = "b973604e-c78d-47ce-8fdf-876722c1aaed"
 UUID_B = "7893e593-7f0c-481f-8326-8e2843abe736"
@@ -184,6 +184,9 @@ class StubClient:
         self.seen = (uuid, kw)
         return self.token
 
+    def list_embedded_dashboards(self):
+        raise SupersetUnavailable("pas de synchronisation dans ce test")
+
 
 def test_service_returns_dashboard_token_and_expiry():
     exp = int(time.time()) + 300
@@ -207,13 +210,15 @@ def test_service_refuses_key_outside_catalog_without_calling_superset():
     assert stub.seen is None
 
 
-# ----- Noms des dashboards synchronisés avec Superset ----------------------------------------
+# ----- Synchronisation automatique avec Superset ---------------------------------------------
 class FakeSupersetDashboards:
-    """Faux Superset : liste des dashboards + UUID d'intégration de chacun."""
+    """Faux Superset : liste des dashboards + UUID d'intégration + graphiques de chacun."""
 
-    def __init__(self, dashboards, *, list_code=200):
-        self.dashboards = dashboards  # {id: (titre, uuid d'intégration ou None)}
+    def __init__(self, dashboards, *, list_code=200, rich_columns=True):
+        # {id: (titre, uuid d'intégration ou None, publié, [graphiques], [tags])}
+        self.dashboards = dashboards
         self.list_code = list_code
+        self.rich_columns = rich_columns
         self.calls: list[httpx.Request] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
@@ -224,73 +229,158 @@ class FakeSupersetDashboards:
         if path == "/api/v1/dashboard/":
             if self.list_code != 200:
                 return httpx.Response(self.list_code, json={})
-            rows = [{"id": i, "dashboard_title": t} for i, (t, _) in self.dashboards.items()]
+            if not self.rich_columns and "tags.name" in request.url.params["q"]:
+                return httpx.Response(400, json={"message": "unknown column"})
+            rows = [{"id": i, "dashboard_title": d[0], "published": d[2], "changed_on_utc": "2026-11-27T10:00:00",
+                     "tags": [{"name": t} for t in d[4]]} for i, d in self.dashboards.items()]
             return httpx.Response(200, json={"result": rows, "count": len(rows)})
         if path.endswith("/embedded"):
-            did = int(path.split("/")[-2])
-            emb = self.dashboards[did][1]
+            emb = self.dashboards[int(path.split("/")[-2])][1]
             return httpx.Response(200, json={"result": {"uuid": emb}}) if emb else httpx.Response(404, json={})
+        if path.endswith("/charts"):
+            charts = self.dashboards[int(path.split("/")[-2])][3]
+            return httpx.Response(200, json={"result": [{"slice_name": c} for c in charts]})
         return httpx.Response(404)
 
 
-def test_client_reads_titles_by_embedded_uuid():
-    fake = FakeSupersetDashboards({1: ("AI-assistant-dashboard", UUID_A.upper()), 2: ("Autre", None),
-                                   3: ("HMH_Medical_Dashboard", UUID_B)})
-    titles = make_client(fake).dashboard_titles([UUID_A, UUID_B])
-    assert titles == {UUID_A: "AI-assistant-dashboard", UUID_B: "HMH_Medical_Dashboard"}
+def test_client_lists_embedded_dashboards_with_tags_and_ignores_the_rest():
+    fake = FakeSupersetDashboards({
+        1: ("AI-assistant-dashboard", UUID_A.upper(), True, [], ["Visites", "type:dashboard"]),
+        2: ("Pas intégré", None, True, [], []),
+        3: ("HMH_Medical_Dashboard", UUID_B, True, [], [])})
+    rows = make_client(fake).list_embedded_dashboards()
+    assert [(r["title"], r["uuid"], r["tags"]) for r in rows] == [
+        ("AI-assistant-dashboard", UUID_A, ["Visites"]),   # UUID normalisé, tag automatique ignoré
+        ("HMH_Medical_Dashboard", UUID_B, [])]
+
+
+def test_client_falls_back_to_fewer_columns_on_older_superset():
+    fake = FakeSupersetDashboards({1: ("A", UUID_A, True, [], [])}, rich_columns=False)
+    assert [r["title"] for r in make_client(fake).list_embedded_dashboards()] == ["A"]
 
 
 def test_client_titles_rights_error():
     with pytest.raises(SupersetAuthError):
-        make_client(FakeSupersetDashboards({}, list_code=403)).dashboard_titles([UUID_A])
-
-
-class StubTitles:
-    def __init__(self, titles=None, error=None):
-        self.titles, self.error, self.calls = titles or {}, error, 0
-
-    def dashboard_titles(self, uuids):
-        self.calls += 1
-        if self.error:
-            raise self.error
-        return self.titles
+        make_client(FakeSupersetDashboards({}, list_code=403)).list_embedded_dashboards()
 
 
 @pytest.fixture
-def fresh_cache():
-    superset_service.clear_title_cache()
+def fresh_cache(monkeypatch, tmp_path):
+    from app.core.config import get_settings
+    monkeypatch.setenv("DASHBOARDS_STATE_FILE", str(tmp_path / "state.json"))
+    monkeypatch.setattr(dashboard_sync, "FORCE_GAP", 0.0)  # les tests enchaînent les synchronisations forcées
+    get_settings.cache_clear()
+    superset_service.clear_sync_cache()
+    clear_catalog_cache()
     yield
-    superset_service.clear_title_cache()
+    superset_service.clear_sync_cache()
+    get_settings.cache_clear()
 
 
-def test_service_shows_superset_names_and_follows_renames(fresh_cache, monkeypatch):
-    stub = StubTitles({UUID_A: "Nouveau nom Superset"})
+class FakeSource:
+    """Client de service : ce que Superset répond « maintenant » (on le modifie entre deux synchronisations)."""
+
+    def __init__(self, rows=None, error=None):
+        self.rows, self.error = rows or [], error
+
+    def list_embedded_dashboards(self):
+        if self.error:
+            raise self.error
+        return self.rows
+
+    def chart_names(self, dashboard_id):
+        return [f"Graphique {dashboard_id}"]
+
+
+def row(i, title, uuid, **kw):
+    return {"id": i, "uuid": uuid, "title": title, "published": True, "changed_on": "t1", "tags": [], **kw}
+
+
+def sync(source, **kw):
+    return superset_service.list_dashboards(client=source, force=True, **kw)
+
+
+def test_new_dashboard_published_in_superset_appears_without_any_config(fresh_cache, monkeypatch):
+    monkeypatch.setattr(superset_service, "get_catalog", lambda: DashboardCatalog([]))  # aucun YAML
+    source = FakeSource([row(1, "Premier", UUID_A, tags=["Visites"])])
+    first = sync(source)
+    assert [d.title for d in first] == ["Premier"] and first[0].tags == ("Visites",)
+    assert first[0].charts == ("Graphique 1",) and first[0].key.startswith("d-")
+    source.rows.append(row(2, "Second", UUID_B))                       # le data analyste publie un dashboard
+    assert [d.title for d in sync(source)] == ["Premier", "Second"]
+    new = {d.title: d.first_seen for d in sync(source)}
+    assert new["Premier"] is None and new["Second"] is not None        # « nouveau » : seulement le second
+    assert [(c.kind, c.title) for c in superset_service.sync_info().changes] == [("added", "Second")]
+
+
+def test_rename_and_delete_in_superset_are_followed(fresh_cache, monkeypatch):
+    monkeypatch.setattr(superset_service, "get_catalog", lambda: DashboardCatalog([]))
+    source = FakeSource([row(1, "Ancien nom", UUID_A), row(2, "Autre", UUID_B)])
+    key = sync(source)[0].key
+    source.rows = [row(1, "Nouveau nom", UUID_A)]                      # renommé + l'autre supprimé
+    result = sync(source)
+    assert [(d.key, d.title) for d in result] == [(key, "Nouveau nom")]  # la clé ne change pas au renommage
+    assert {(c.kind, c.title) for c in superset_service.sync_info().changes} == {
+        ("renamed", "Nouveau nom"), ("removed", "Autre")}
+
+
+def test_unpublished_dashboards_are_not_shown(fresh_cache, monkeypatch):
+    monkeypatch.setattr(superset_service, "get_catalog", lambda: DashboardCatalog([]))
+    assert sync(FakeSource([row(1, "Brouillon", UUID_A, published=False)])) == []
+
+
+def test_yaml_is_an_optional_override_matched_by_uuid(fresh_cache, monkeypatch):
     monkeypatch.setattr(superset_service, "get_catalog", lambda: DashboardCatalog([
-        Dashboard("visite", "visite", UUID_A), Dashboard("medicale", "Mon titre YAML", UUID_B, fixed_title=True)]))
-    stub.titles[UUID_B] = "Nom Superset ignoré"
-    names = {d.key: d.title for d in superset_service.list_dashboards(client=stub)}
-    assert names["visite"] == "Nouveau nom Superset"      # pas de titre dans le YAML : nom Superset
-    assert names["medicale"] == "Mon titre YAML"          # titre écrit dans le YAML : il s'impose
-    # résultat mis en cache ; après expiration, un renommage est repris
-    superset_service.list_dashboards(client=stub)
-    assert stub.calls == 1
-    superset_service.clear_title_cache()
-    stub.titles = {UUID_A: "Encore un autre nom"}
-    assert superset_service.list_dashboards(client=stub)[0].title == "Encore un autre nom"
+        Dashboard("visite", "Mon titre", UUID_A, "Desc", ("visites",), fixed_title=True),
+        Dashboard("fantome", "Supprimé de Superset", UUID_B, fixed_title=True)]))
+    result = sync(FakeSource([row(1, "Nom Superset", UUID_A)]))
+    assert [(d.key, d.title, d.description, d.keywords) for d in result] == [
+        ("visite", "Mon titre", "Desc", ("visites",))]                 # surcharge ; le fantôme disparaît
 
 
-def test_service_falls_back_to_catalog_titles_when_superset_is_down(fresh_cache):
-    stub = StubTitles(error=SupersetUnavailable("down"))
-    titles = [d.title for d in superset_service.list_dashboards(client=stub)]
-    assert titles == ["AI-assistant-dashboard", "HMH_Medical_Dashboard"]
-    superset_service.list_dashboards(client=stub)
-    assert stub.calls == 1  # pas de nouvel essai à chaque message
+def test_superset_down_keeps_last_known_list_and_flags_it(fresh_cache, monkeypatch):
+    monkeypatch.setattr(superset_service, "get_catalog", lambda: DashboardCatalog([]))
+    source = FakeSource([row(1, "Premier", UUID_A)])
+    sync(source)
+    source.error = SupersetUnavailable("down")
+    assert [d.title for d in sync(source)] == ["Premier"]              # pas de liste vide ni inventée
+    info = superset_service.sync_info()
+    assert info.source == "superset" and info.stale and info.synced_at is not None
+    source.error = None
+    sync(source)
+    assert not superset_service.sync_info().stale                       # rétabli dès que Superset répond
 
 
-def test_service_without_sync_never_calls_superset(fresh_cache):
-    stub = StubTitles({UUID_A: "X"})
-    assert superset_service.list_dashboards(sync=False, client=stub)[0].title == "AI-assistant-dashboard"
-    assert stub.calls == 0
+def test_never_synced_falls_back_to_yaml_catalog(fresh_cache):
+    result = sync(FakeSource(error=SupersetUnavailable("down")))
+    assert [d.key for d in result] == ["visite", "medicale"]
+    assert superset_service.sync_info().source == "catalog"
+
+
+def test_first_seen_survives_a_restart(fresh_cache, monkeypatch):
+    monkeypatch.setattr(superset_service, "get_catalog", lambda: DashboardCatalog([]))
+    source = FakeSource([row(1, "Premier", UUID_A)])
+    sync(source)
+    source.rows.append(row(2, "Second", UUID_B))
+    stamp = sync(source)[1].first_seen
+    superset_service.clear_sync_cache()                                 # « redémarrage » : fichier d'état conservé
+    assert sync(source)[1].first_seen == stamp
+
+
+def test_guest_token_works_for_a_dashboard_discovered_in_superset(fresh_cache, monkeypatch):
+    monkeypatch.setattr(superset_service, "get_catalog", lambda: DashboardCatalog([]))
+    source = FakeSource([row(1, "Premier", UUID_A)])
+    source.guest_token = lambda uuid, **kw: "GUEST"
+    key = sync(source)[0].key
+    access = superset_service.create_guest_access(key, Principal("a@mhm.org", "admin"), client=source)
+    assert access.dashboard.uuid == UUID_A and access.token == "GUEST"
+    with pytest.raises(UnknownDashboard):
+        superset_service.create_guest_access("d-inconnu", Principal("a@mhm.org", "admin"), client=source)
+
+
+def test_without_sync_never_calls_superset(fresh_cache):
+    source = FakeSource([row(1, "X", UUID_A)])
+    assert [d.key for d in superset_service.list_dashboards(sync=False, client=source)] == ["visite", "medicale"]
 
 
 # ----- dashboards.yaml : relu quand le fichier change ----------------------------------------

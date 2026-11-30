@@ -5,26 +5,20 @@ Ce service ne vérifie PAS le rôle de l'utilisateur : c'est le travail de la ro
 """
 from __future__ import annotations
 
-import logging
-import threading
-import time
 from dataclasses import dataclass, replace
 from functools import lru_cache
 
 import jwt
 
 from app.core.config import get_settings
-from app.core.errors import ConfigurationError, SupersetError
+from app.core.errors import ConfigurationError
 from app.core.security import Principal
-from app.domain.dashboard_catalog import Dashboard, UnknownDashboard, get_catalog
+from app.domain.dashboard_catalog import Dashboard, SyncInfo, UnknownDashboard, get_catalog
 from app.infrastructure.superset.client import SupersetClient
+from app.services import dashboard_sync
 
-__all__ = ["GuestAccess", "UnknownDashboard", "clear_title_cache", "create_guest_access", "list_dashboards", "with_live_titles"]
-
-log = logging.getLogger("mhm.superset")
-
-TITLES_TTL = 60.0         # un renommage fait dans Superset apparaît ici au bout d'une minute au plus
-TITLES_RETRY_AFTER = 60.0  # si Superset est en panne, on ne réessaie pas à chaque message du chat
+__all__ = ["GuestAccess", "UnknownDashboard", "clear_sync_cache", "create_guest_access", "list_dashboards",
+           "sync_info"]
 
 
 @dataclass(frozen=True)
@@ -40,52 +34,46 @@ def get_client() -> SupersetClient:
     return SupersetClient(s.superset_url, s.superset_username, s.superset_password, timeout=s.superset_timeout)
 
 
-_titles_lock = threading.Lock()
-_titles: dict[str, str] = {}   # {uuid: titre lu dans Superset} (dernier résultat connu)
-_titles_at: float | None = None
-_titles_ok = False
+def clear_sync_cache() -> None:
+    dashboard_sync.clear()
 
 
-def clear_title_cache() -> None:
-    global _titles, _titles_at, _titles_ok
-    with _titles_lock:
-        _titles, _titles_at, _titles_ok = {}, None, False
+def sync_info() -> SyncInfo:
+    """État de la synchronisation (sans appel à Superset) : source, dernière synchro, liste périmée ?"""
+    return dashboard_sync.info()
 
 
-def _live_titles(dashboards: list[Dashboard], client: SupersetClient | None) -> dict[str, str]:
-    """Titres actuels dans Superset, mis en cache. En cas d'échec, on garde les derniers titres connus."""
-    global _titles, _titles_at, _titles_ok
-    with _titles_lock:
-        now = time.monotonic()
-        if _titles_at is not None and now - _titles_at < (TITLES_TTL if _titles_ok else TITLES_RETRY_AFTER):
-            return _titles
-        try:
-            _titles = (client or get_client()).dashboard_titles([d.uuid for d in dashboards])
-            _titles_ok = True
-        except (SupersetError, ConfigurationError) as exc:
-            _titles_ok = False  # on garde _titles : derniers noms connus (ou titres du catalogue)
-            log.warning("Noms des dashboards non synchronisés avec Superset (%s) : %s", type(exc).__name__, exc)
-        _titles_at = now
-        return _titles
+def list_dashboards(*, sync: bool = True, client: SupersetClient | None = None,
+                    force: bool = False) -> list[Dashboard]:
+    """Dashboards disponibles = ceux de Superset (publiés et intégrables), détectés automatiquement.
 
-
-def list_dashboards(*, sync: bool = True, client: SupersetClient | None = None) -> list[Dashboard]:
-    """Dashboards du catalogue. Nom = titre écrit dans dashboards.yaml s'il y en a un, sinon nom défini dans Superset.
-
-    Le catalogue reste la seule source de vérité de ce qui est autorisé (clés, UUID, mots-clés) ;
-    Superset ne fournit que le nom affiché. `sync=False` : aucun appel à Superset (titres du catalogue).
+    config/dashboards.yaml n'est qu'une SURCHARGE facultative, associée par UUID : clé lisible, titre imposé,
+    description, mots-clés du chat. Un dashboard supprimé dans Superset disparaît, même s'il est dans le YAML.
+    Tant que Superset n'a jamais répondu (ou avec `sync=False`), on se rabat sur le catalogue du YAML.
     """
-    dashboards = get_catalog().all()
-    return with_live_titles(dashboards, client=client) if sync else dashboards
+    overrides, error = None, None
+    try:
+        overrides = get_catalog().all()
+    except ConfigurationError as exc:
+        error = exc
+    live = dashboard_sync.current(lambda: client or get_client(), force=force) if sync else None
+    if live is None:
+        if overrides is None:
+            raise error
+        return overrides
 
-
-def with_live_titles(dashboards: list[Dashboard], *, client: SupersetClient | None = None) -> list[Dashboard]:
-    """Même liste, avec le nom actuel de chaque dashboard dans Superset (repli : titre du catalogue)."""
-    if not dashboards:
-        return dashboards
-    live = _live_titles(dashboards, client)
-    # Un titre écrit dans dashboards.yaml s'impose ; sinon on prend le nom défini dans Superset.
-    return [replace(d, title=live[d.uuid]) if (d.uuid in live and not d.fixed_title) else d for d in dashboards]
+    by_uuid = {o.uuid: o for o in overrides or []}
+    order = {o.uuid: i for i, o in enumerate(overrides or [])}
+    merged: list[Dashboard] = []
+    for d in live:
+        o = by_uuid.get(d.uuid)
+        if o is not None:
+            d = replace(d, key=o.key, description=o.description, keywords=o.keywords, fixed_title=o.fixed_title,
+                        title=o.title if o.fixed_title else d.title)
+        merged.append(d)
+    merged.sort(key=lambda d: (order.get(d.uuid, len(order)), d.title.casefold()))
+    seen: set[str] = set()
+    return [d for d in merged if not (d.key in seen or seen.add(d.key))]  # clés uniques
 
 
 def _expiry(token: str) -> int | None:
@@ -99,8 +87,16 @@ def _expiry(token: str) -> int | None:
 
 def create_guest_access(key: str, principal: Principal, *, client: SupersetClient | None = None) -> GuestAccess:
     """Jeton invité pour le dashboard `key`. Lève UnknownDashboard si la clé n'est pas au catalogue."""
-    dashboard = get_catalog().get(key)
+    dashboard = _find(key, client)
     token = (client or get_client()).guest_token(
         dashboard.uuid, username=principal.user, first_name=principal.name or "", last_name="",
     )
     return GuestAccess(dashboard=dashboard, token=token, expires_at=_expiry(token))
+
+
+def _find(key: str, client: SupersetClient | None) -> Dashboard:
+    for forced in (False, True):  # la liste est peut-être en retard (dashboard tout juste publié) : un essai de plus
+        for d in list_dashboards(client=client, force=forced):
+            if d.key == key:
+                return d
+    raise UnknownDashboard(key)

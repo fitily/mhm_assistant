@@ -33,6 +33,33 @@ class Dashboard:
     description: str = ""
     keywords: tuple[str, ...] = ()  # mots par lesquels l'utilisateur peut désigner ce dashboard dans le chat
     fixed_title: bool = False  # True : `title` est écrit dans le YAML et s'impose ; False : le nom vient de Superset
+    tags: tuple[str, ...] = ()    # catégories : étiquettes (tags) du dashboard dans Superset
+    charts: tuple[str, ...] = ()  # contenu : noms des graphiques du dashboard dans Superset
+    first_seen: float | None = None  # horodatage Unix de la première détection (None : présent avant le suivi)
+
+
+NEW_WINDOW_DAYS = 7  # un dashboard est « nouveau » pendant 7 jours après sa première détection
+
+
+def is_new(dashboard: Dashboard, now: float) -> bool:
+    return dashboard.first_seen is not None and now - dashboard.first_seen <= NEW_WINDOW_DAYS * 86400
+
+
+@dataclass(frozen=True)
+class Change:
+    """Modification détectée entre deux synchronisations."""
+    kind: str   # added | renamed | removed
+    title: str
+    at: float   # horodatage Unix
+
+
+@dataclass(frozen=True)
+class SyncInfo:
+    """État de la synchronisation avec Superset (partagé par la page Analytics et le chat)."""
+    source: str = "catalog"          # "superset" : liste lue dans Superset ; "catalog" : repli sur config/dashboards.yaml
+    synced_at: float | None = None   # dernière synchronisation réussie
+    stale: bool = False              # la dernière tentative a échoué : la liste peut être obsolète
+    changes: tuple[Change, ...] = () # ajouts / renommages / suppressions détectés depuis le démarrage
 
 
 class DashboardCatalog:

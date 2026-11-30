@@ -1,4 +1,4 @@
-"""GET /v1/superset/dashboards : catalogue ; POST /v1/superset/guest-token : accès temporaire à un dashboard.
+"""GET /v1/superset/dashboards : dashboards synchronisés avec Superset ; GET .../dashboards/sync : état de la synchro ; POST /v1/superset/guest-token : accès temporaire à un dashboard.
 
 Réservé au rôle « admin » (le médecin reçoit 403, une personne non connectée 401).
 Le navigateur ne choisit qu'une CLÉ du catalogue : l'UUID est toujours retrouvé côté serveur.
@@ -6,6 +6,7 @@ Le navigateur ne choisit qu'une CLÉ du catalogue : l'UUID est toujours retrouv�
 from __future__ import annotations
 
 import logging
+import time
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
@@ -20,7 +21,8 @@ from app.core.errors import (
     SupersetUnavailable,
 )
 from app.core.security import ROLE_ADMIN, Principal
-from app.schemas.superset import DashboardOut, GuestTokenRequest, GuestTokenResponse
+from app.domain.dashboard_catalog import is_new
+from app.schemas.superset import DashboardOut, DashboardSyncOut, GuestTokenRequest, GuestTokenResponse
 from app.services import superset_service
 from app.services.superset_service import UnknownDashboard
 
@@ -31,13 +33,30 @@ admin_only = require_role(ROLE_ADMIN)
 
 
 @router.get("/dashboards", response_model=list[DashboardOut])
-def dashboards(_: Principal = Depends(admin_only)) -> list[DashboardOut]:
+def dashboards(response: Response, _: Principal = Depends(admin_only)) -> list[DashboardOut]:
+    response.headers["Cache-Control"] = "no-store"  # la liste évolue : jamais servie depuis le cache du navigateur
     try:
         items = superset_service.list_dashboards()
     except ConfigurationError as exc:
         log.error("Catalogue de dashboards invalide : %s", exc)
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Dashboards indisponibles.") from None
-    return [DashboardOut(key=d.key, title=d.title, description=d.description) for d in items]
+    now = time.time()
+    return [DashboardOut(key=d.key, title=d.title, description=d.description, tags=list(d.tags),
+                         charts=list(d.charts), is_new=is_new(d, now)) for d in items]
+
+
+@router.get("/dashboards/sync", response_model=DashboardSyncOut)
+def dashboards_sync(response: Response, _: Principal = Depends(admin_only)) -> DashboardSyncOut:
+    """État de la synchronisation avec Superset : permet à la page d'avertir si la liste peut être périmée."""
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        items = superset_service.list_dashboards()  # relit Superset si la liste en cache est trop ancienne
+    except ConfigurationError as exc:
+        log.error("Catalogue de dashboards invalide : %s", exc)
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Dashboards indisponibles.") from None
+    info = superset_service.sync_info()
+    return DashboardSyncOut(source=info.source, synced_at=int(info.synced_at) if info.synced_at else None,
+                            stale=info.stale, count=len(items))
 
 
 @router.post("/guest-token", response_model=GuestTokenResponse)

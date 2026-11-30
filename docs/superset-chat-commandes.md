@@ -41,3 +41,16 @@ pour la diagnostiquer, relever la ligne correspondante dans `logs/audit_log.json
 | « Génère / crée un dashboard… », « generate a dashboard… » | Réponse honnête : création impossible, liste des dashboards existants. Le modèle n'invente plus de dashboard. |
 | « oui », « yes please », « ok » seuls | « Je n'ai rien en attente de confirmation… » : plus jamais réécrits en une ancienne question puis lancés en SQL. |
 | « How do I use you? », « how to use you », « Comment t'utiliser ? », « mode d'emploi », « user guide » | Guide pas à pas fixe (sans IA), adapté au rôle : l'admin voit données + dashboards, le médecin voit documents + sources (+ rappel qu'iA'mbovo ne remplace pas le jugement clinique). fr / en / mg. |
+
+
+## Questions sur la liste des dashboards (synchronisée avec Superset)
+
+Réponses tirées de la liste réellement synchronisée avec Superset (la même que la page Analytics), sans IA :
+
+| Question (exemples) | Réponse |
+| --- | --- |
+| « Combien de dashboards sont disponibles ? », « Quels dashboards sont disponibles ? » | nombre, noms, catégories et contenu |
+| « Y a-t-il de nouveaux dashboards ? » | ajoutés depuis moins de 7 jours + renommages / suppressions détectés |
+| « Que contient le dashboard X ? » | catégories et graphiques de X |
+
+Si la liste ne peut pas être actualisée, la réponse le précise (« ⚠️ … peut être obsolète »).

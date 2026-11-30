@@ -14,14 +14,20 @@ Superset → **Settings → List Roles → +**
   - `can read on Dashboard` : lecture seule, pour **synchroniser les noms** des dashboards avec Superset
     (voir ci-dessous)
 
-### Noms des dashboards
+### Synchronisation automatique des dashboards
 
-Les noms affichés dans l'application (page Analytics et chat) sont lus dans Superset (`dashboard_title`) :
-renommer un dashboard dans Superset suffit, le changement apparaît en une minute environ (cache de 60 s),
-sans modifier le code ni `config/dashboards.yaml`. Le rôle doit pouvoir **voir** ces dashboards
-(publiés, ou rôle `ambovo_backend` ajouté dans leur propriété « Roles »). Sinon, ou si Superset est
-injoignable, l'application affiche le `title` du catalogue (repli) et le signale dans les journaux
-(`Noms des dashboards non synchronisés`).
+La liste des dashboards de la page Analytics **et** du chat iA'mbovo est lue dans Superset : il n'y a plus de liste
+à maintenir dans le code. Tout dashboard **publié** et **intégré** (dashboard > ⋯ > *Embed dashboard*) apparaît tout
+seul, avec son nom, ses catégories (tags Superset) et son contenu (graphiques). Un renommage, un ajout ou une
+suppression dans Superset est repris en ~30 secondes (la page se met à jour seule, sans rechargement ; le chat répond
+d'après la même liste), sans redémarrage.
+
+- Le rôle `ambovo_backend` doit pouvoir **voir** ces dashboards (publiés, ou rôle ajouté dans leur propriété « Roles »).
+- `config/dashboards.yaml` est une surcharge facultative (clé lisible, mots-clés du chat, titre imposé), associée par UUID.
+- Si Superset est injoignable : la dernière liste connue reste affichée avec un avertissement (page et chat) ; si Superset
+  n'a jamais répondu depuis le démarrage, la liste du `dashboards.yaml` sert de repli, également signalée.
+- « Nouveau » = détecté depuis moins de 7 jours ; la date de détection est gardée dans `logs/dashboards_state.json`
+  (variable `DASHBOARDS_STATE_FILE`). Au tout premier lancement, les dashboards existants ne sont pas « nouveaux ».
 
 ## 2. Créer l'utilisateur
 

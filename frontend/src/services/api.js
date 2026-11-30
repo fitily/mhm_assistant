@@ -133,6 +133,11 @@ export function fetchDashboards({ token }) {
   return request('/v1/superset/dashboards', { token })
 }
 
+/** GET /v1/superset/dashboards/sync (admin) -> { source: 'superset'|'catalog', synced_at, stale, count } */
+export function fetchDashboardSync({ token }) {
+  return request('/v1/superset/dashboards/sync', { token })
+}
+
 /**
  * POST /v1/superset/guest-token (admin) { dashboard: <clé du catalogue> }
  * -> { dashboard_key, dashboard_id (UUID), token, expires_at, superset_domain }

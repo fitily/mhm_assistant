@@ -5,7 +5,9 @@
   « reviens au tableau de bord précédent »            -> switch_dashboard (précédent)
   « ferme le dashboard »                              -> close_dashboard
   « génère / crée un dashboard »                       -> create_dashboard (impossible : réponse honnête + liste)
-  « combien de dashboards ? », « quels dashboards ? »  -> list_dashboards (réponse tirée du catalogue)
+  « combien de dashboards ? », « quels dashboards ? »  -> list_dashboards (liste synchronisée avec Superset)
+  « y a-t-il de nouveaux dashboards ? »                -> new_dashboards
+  « que contient le dashboard X ? »                    -> describe_dashboard (catégories et contenu)
   « reviens au précédent », « ferme-le »               -> seulement si le message précédent était une commande de dashboard
   tout le reste (questions chiffrées, documents...)   -> None : le routage habituel (SQL / DOCS / CHAT) continue
 
@@ -13,8 +15,8 @@ Règles de sécurité et de précision :
  - il faut le mot « tableau de bord » ou « dashboard » (jamais « tableau » seul : « un tableau par district »
    est une question statistique) ET un verbe d'action ;
  - une question de quantité (« combien de visites dans le dashboard ? ») reste une question statistique ;
- - le dashboard visé est cherché UNIQUEMENT dans le catalogue (config/dashboards.yaml) : le chat ne peut
-   jamais désigner autre chose, ni produire d'URL ou d'identifiant.
+ - le dashboard visé est cherché UNIQUEMENT dans la liste synchronisée avec Superset (dashboards publiés et
+   intégrés) : le chat ne peut jamais désigner autre chose, ni produire d'URL ou d'identifiant.
 """
 from __future__ import annotations
 
@@ -39,6 +41,14 @@ _LIST_DASH = re.compile(
     rf"|\b(?:liste|lister|list|listing)\b.{{0,15}}{_DASH}"
     rf"|\b{_DASH}\s+(?:disponibles?|available|existants?)\b"
     rf"|\b{_DASH}\b.{{0,25}}\b(?:avez vous|as tu|do you have|have you got|tu as|vous avez)\b")
+# « y a-t-il de nouveaux dashboards ? », « any new dashboards ? », « dashboards ajoutés récemment »
+_NEW_DASH = re.compile(
+    rf"\b(?:nouveaux?|nouvelles?|new|newly|recents?|recemment|recently|latest|derniers?|vaovao)\b.{{0,30}}{_DASH}"
+    rf"|\b{_DASH}\b.{{0,30}}\b(?:nouveaux?|nouvelles?|new|ajoutes?|added|recents?|vaovao)\b")
+# « que contient le dashboard X ? », « what is in the dashboard X », « décris le dashboard X »
+_DESCRIBE = re.compile(
+    r"\b(?:que contient|qu est ce que contient|contient|contenu|contenus|content|contents|contain|contains|"
+    r"what is in|what s in|decris|decrire|describe|categories?|tags?)\b")
 # Créer un nouveau dashboard : impossible depuis le chat (on ne sait qu'ouvrir ceux du catalogue).
 _CREATE = re.compile(
     rf"\b(?:generat\w*|genere\w*|create|creat\w*|cree\w*|build|construi\w*|mamorona)\b.{{0,60}}{_DASH}")
@@ -97,6 +107,8 @@ def detect(question: str, dashboards: list[Dashboard], *, after_dashboard: bool 
     if len(question) > MAX_COMMAND_CHARS:
         return None
     text = normalize(question)
+    if _DASH_RE.search(text) and _NEW_DASH.search(text) and not _CREATE.search(text):
+        return DashboardCommand("new_dashboards", listing=tuple(dashboards))
     if _DASH_RE.search(text) and (_COUNT_DASH.search(text) or _LIST_DASH.search(text)):
         return DashboardCommand("list_dashboards", listing=tuple(dashboards))
     if _CREATE.search(text):
@@ -108,6 +120,11 @@ def detect(question: str, dashboards: list[Dashboard], *, after_dashboard: bool 
             if _CLOSE_BARE.search(text):
                 return DashboardCommand("close_dashboard")
         return None
+    if _DESCRIBE.search(text) and not _OPEN.search(text):
+        matched = [d for d in dashboards if _mentions(text, d)]
+        if len(matched) == 1:
+            return DashboardCommand("describe_dashboard", dashboard=matched[0])
+        return DashboardCommand("list_dashboards", listing=tuple(dashboards))  # aucun précisé : tout, avec le détail
     if _QUANTITY.search(text):
         return None
 
