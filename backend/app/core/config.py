@@ -56,6 +56,8 @@ class Settings:
     allowed_schemas: frozenset[str]
     src_url: URL
     vec_url: URL
+    rag_table: str
+    rag_embed_dim: int
     app_url: URL
     dictionary_path: Path
     metrics_path: Path
@@ -100,6 +102,9 @@ def get_settings() -> Settings:
         allowed_schemas=_csv("SRC_ALLOWED_SCHEMAS", "analytics"),
         src_url=_url("SRC", "prod_mhm_ps", "chatbot_ro"),
         vec_url=_url("VEC", "medrag_kb", "rag_admin"),
+        # Table UNIQUE de LlamaIndex pour tous les documents (il préfixe lui-même le nom : voir docs/rag-llamaindex.md)
+        rag_table=os.getenv("RAG_TABLE", "documents_kb"),
+        rag_embed_dim=int(os.getenv("RAG_EMBED_DIM", "1024")),  # dimension de bge-m3
         app_url=_url("APP", "ambovo_app", "ambovo_app"),
         dictionary_path=Path(os.getenv("DATA_DICTIONARY", ROOT / "config" / "data_dictionary.yaml")),
         metrics_path=Path(os.getenv("METRICS_FILE", ROOT / "config" / "metrics.yaml")),

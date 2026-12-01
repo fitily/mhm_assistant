@@ -1,0 +1,37 @@
+# RAG avec LlamaIndex : architecture cible (migration par étapes)
+
+État : **étape 2 faite (préparation)**. Le RAG en production reste l'implémentation maison jusqu'à l'étape 3.
+
+## Ce qui est remplacé / ce qui reste
+
+| Fonction | Aujourd'hui | Cible |
+|---|---|---|
+| Lecture des PDF | `pypdf` (`domain/retrieval/ingest.py`) | **`pypdf` conservé** : une page = un `Document` LlamaIndex avec ses métadonnées (fichier, page). Évite la dépendance `llama-index-readers-file` |
+| Découpage | `chunk_text` / `chunk_pages` (1500 caractères) | `SentenceSplitter` de LlamaIndex (étape 3) |
+| Embeddings | `ollama.embed` (`bge-m3`) | `OllamaEmbedding` (même modèle, même Ollama) |
+| Stockage vectoriel | table `documents_kb` en SQL écrit à la main | **`PGVectorStore`, une seule table pour tous les documents** |
+| Recherche | `vectors.similar` | retriever LlamaIndex (similarité cosinus, top-k) |
+| Reclassement, assemblage du contexte, prompts | `ranking.py`, `documents.py`, `config/prompts/docs.txt` | **inchangés** (étape 3.4) |
+| Génération (streaming, garde-fous, langues) | `ollama.py`, `document_answers.py`, `document_guards.py` | **inchangés** : LlamaIndex n'est pas utilisé pour générer |
+
+Frontière à ne pas casser : `get_doc_context(question, history, lang) -> (contexte, [(score, "fichier - page N")])`.
+Le chat, l'API et le frontend ne voient que cela.
+
+## Configuration (étape 2)
+- `backend/requirements.txt` : `llama-index-core`, `llama-index-embeddings-ollama`, `llama-index-vector-stores-postgres`
+  (ce dernier apporte `asyncpg`, `pgvector`, `psycopg2-binary`). Python 3.11 ou plus (le Docker utilise 3.12).
+  Les versions sont en `>=` comme le reste du fichier : **à figer** (`pip freeze`) après la première installation validée.
+- `.env` : `RAG_TABLE` (défaut `documents_kb`) et `RAG_EMBED_DIM` (défaut `1024`, dimension de `bge-m3`).
+  Si `EMBED_MODEL` change, adapter `RAG_EMBED_DIM` **et réindexer tous les documents**.
+- `app/infrastructure/rag/llamaindex_setup.py` : `configure_llamaindex()` branche LlamaIndex sur l'Ollama local et
+  **désactive son modèle de langage** (par défaut, LlamaIndex utiliserait OpenAI). Imports faits dans la fonction :
+  l'application démarre même sans le paquet.
+
+## Compatibilité avec la base vectorielle
+- Même base PostgreSQL et même extension `pgvector` (`VEC_*` dans `.env`). Même dimension (1024) et même modèle.
+- **La table n'est pas la même** : LlamaIndex a son propre schéma (texte, métadonnées, embedding) et préfixe le nom
+  de la table. Tous les documents sont donc réindexés dans **une seule** table ; l'ancienne `documents_kb` est supprimée.
+- Le compte `VEC_USER` doit pouvoir créer des tables (comme aujourd'hui pour `ensure_table`).
+- **Vérification sur votre machine** : `python scripts/check_llamaindex.py` contrôle les paquets, les embeddings
+  (dimension), l'extension pgvector, puis crée, interroge et supprime une table de test, en affichant le nom réel de
+  la table créée par LlamaIndex.
