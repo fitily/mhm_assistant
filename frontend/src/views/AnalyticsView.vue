@@ -32,7 +32,6 @@ const viewport = ref(null)
 const SYNC_INTERVAL_MS = 30_000
 const sync = ref({ source: 'superset', synced_at: null, stale: false })
 const syncWarning = computed(() => {
-  if (sync.value.source === 'catalog') return 'Superset could not be reached: the list below comes from the local catalogue and may be incomplete.'
   if (!sync.value.stale) return ''
   const when = sync.value.synced_at ? new Date(sync.value.synced_at * 1000).toLocaleString() : 'unknown'
   return `The dashboard list could not be refreshed from Superset (last sync: ${when}). It may be out of date.`
