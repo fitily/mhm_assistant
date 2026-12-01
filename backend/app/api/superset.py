@@ -68,17 +68,17 @@ def guest_token(req: GuestTokenRequest, response: Response,
         access = superset_service.create_guest_access(req.dashboard, principal)
     except UnknownDashboard:
         audit(principal.user, f"(dashboard:{req.dashboard[:40]})", "SUPERSET", "unknown_dashboard", None, None)
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Dashboard inconnu.") from None
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown dashboard.") from None
     except SupersetUnavailable as exc:
         log.warning("Superset indisponible : %s", exc)
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE,
-                            "Superset est momentanément indisponible. Réessayez plus tard.") from None
+                            "Superset is temporarily unavailable. Please try again later.") from None
     except (SupersetAuthError, SupersetRejected, ConfigurationError, SupersetError) as exc:
         # Problème de configuration côté serveur : détail dans les journaux, message neutre pour l'utilisateur.
         log.error("Échec du jeton invité (%s) : %s", type(exc).__name__, exc)
         audit(principal.user, f"(dashboard:{req.dashboard})", "SUPERSET", "guest_token_failed", None, None)
         raise HTTPException(status.HTTP_502_BAD_GATEWAY,
-                            "Impossible d'afficher ce dashboard pour le moment.") from None
+                            "Unable to display this dashboard at the moment.") from None
 
     audit(principal.user, f"(dashboard:{access.dashboard.key})", "SUPERSET", "guest_token_ok", None, None)
     return GuestTokenResponse(
