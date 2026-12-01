@@ -20,7 +20,9 @@ Le chat, l'API et le frontend ne voient que cela.
 ## Configuration (étape 2)
 - `backend/requirements.txt` : `llama-index-core`, `llama-index-embeddings-ollama`, `llama-index-vector-stores-postgres`
   (ce dernier apporte `asyncpg`, `pgvector`, `psycopg2-binary`). Python 3.11 ou plus (le Docker utilise 3.12).
-  Les versions sont en `>=` comme le reste du fichier : **à figer** (`pip freeze`) après la première installation validée.
+  **Versions figées** après validation par `scripts/check_llamaindex.py` : core 0.14.26, embeddings-ollama 0.11.0,
+  vector-stores-postgres 0.10.0 (avec pgvector 0.6.0 côté PostgreSQL). Pas besoin du paquet `llama-index` (starter) ni
+  des paquets OpenAI qu'il installe.
 - `.env` : `RAG_TABLE` (défaut `documents_kb`) et `RAG_EMBED_DIM` (défaut `1024`, dimension de `bge-m3`).
   Si `EMBED_MODEL` change, adapter `RAG_EMBED_DIM` **et réindexer tous les documents**.
 - `app/infrastructure/rag/llamaindex_setup.py` : `configure_llamaindex()` branche LlamaIndex sur l'Ollama local et
@@ -29,8 +31,12 @@ Le chat, l'API et le frontend ne voient que cela.
 
 ## Compatibilité avec la base vectorielle
 - Même base PostgreSQL et même extension `pgvector` (`VEC_*` dans `.env`). Même dimension (1024) et même modèle.
-- **La table n'est pas la même** : LlamaIndex a son propre schéma (texte, métadonnées, embedding) et préfixe le nom
-  de la table. Tous les documents sont donc réindexés dans **une seule** table ; l'ancienne `documents_kb` est supprimée.
+- **La table n'est pas la même** : LlamaIndex a son propre schéma (texte, métadonnées, embedding) et **préfixe le nom
+  par `data_`** (constaté : `llamaindex_compat_check` → `data_llamaindex_compat_check`). Avec `RAG_TABLE=documents_kb`,
+  la table réelle sera donc `data_documents_kb`. Tous les documents sont réindexés dans **cette seule table** ;
+  l'ancienne `documents_kb` est supprimée (déjà fait).
+- Vérifié sur la machine de développement : 1024 dimensions, pgvector 0.6.0, écriture, recherche par similarité et
+  relecture des métadonnées (`file_name`, `page`) OK. Le message « LLM is explicitly disabled. Using MockLLM. » est normal.
 - Le compte `VEC_USER` doit pouvoir créer des tables (comme aujourd'hui pour `ensure_table`).
 - **Vérification sur votre machine** : `python scripts/check_llamaindex.py` contrôle les paquets, les embeddings
   (dimension), l'extension pgvector, puis crée, interroge et supprime une table de test, en affichant le nom réel de
