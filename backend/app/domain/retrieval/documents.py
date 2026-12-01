@@ -8,13 +8,13 @@ import httpx
 from app.core.config import debug_trace, get_settings
 from app.domain import prompts
 from app.domain.formatting import format_history
-from app.infrastructure.db import vectors
 from app.domain.retrieval.ranking import (
     _SECTION_MARKER,
     _rank_hits,
     _relevant_excerpt,
     _section_info,
 )
+from app.domain.retrieval.retriever import get_retriever
 from app.infrastructure.llm import ollama
 
 
@@ -49,10 +49,10 @@ def get_doc_context(
     """Retourne (contexte pour le prompt, sources[(score, « fichier - page N »)])."""
     settings = get_settings()
     query = _english_query(question, history, language)
-    vector = ollama.embed([query], stage="embedding")[0]
+    retriever = get_retriever()
     search_started = time.perf_counter()
     candidate_count = min(max(settings.top_k * 6, 32), 48)
-    retrieved = vectors.similar(vector, candidate_count)
+    retrieved = retriever.search(query, candidate_count)
     debug_trace(
         "RAG recherche",
         duration_ms=round((time.perf_counter() - search_started) * 1000, 2),
@@ -86,11 +86,11 @@ def get_doc_context(
     if primary_research:
         expanded_query = f"{query} public awareness stigmatizing attitudes results tables"
         research_started = time.perf_counter()
-        research_vector = ollama.embed(
-            [expanded_query],
+        research_hits = retriever.search(
+            expanded_query,
+            candidate_count,
             stage="embedding des résultats de l'étude",
-        )[0]
-        research_hits = vectors.similar(research_vector, candidate_count)
+        )
         debug_trace(
             "RAG recherche résultats",
             duration_ms=round((time.perf_counter() - research_started) * 1000, 2),

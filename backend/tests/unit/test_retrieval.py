@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 
 from app.domain.retrieval import documents
+from app.infrastructure.rag import pgvector_retriever
 from app.services import chat_service
 
 
@@ -8,7 +9,7 @@ def test_below_threshold_returns_no_context(monkeypatch):
     settings = SimpleNamespace(top_k=4, min_score=0.55, max_context_chars=1000)
     monkeypatch.setattr(documents, "get_settings", lambda: settings)
     monkeypatch.setattr(documents.ollama, "embed", lambda texts, **kwargs: [[0.0]])
-    monkeypatch.setattr(documents.vectors, "similar", lambda vector, k: [
+    monkeypatch.setattr(pgvector_retriever.vectors, "similar", lambda vector, k: [
         {"score": 0.54, "file_name": "guide.pdf", "page": 1, "content": "irrelevant"}])
 
     assert documents.get_doc_context("question") == ("", [])
@@ -21,7 +22,7 @@ def test_french_query_is_translated_before_vector_search(monkeypatch):
     embedded = []
     monkeypatch.setattr(documents.ollama, "embed",
                         lambda texts, **kwargs: embedded.extend(texts) or [[0.0]])
-    monkeypatch.setattr(documents.vectors, "similar", lambda vector, k: [
+    monkeypatch.setattr(pgvector_retriever.vectors, "similar", lambda vector, k: [
         {"score": 0.56, "file_name": "guide.pdf", "page": 1, "content": "HIV definition"}])
 
     context, sources = documents.get_doc_context("C'est quoi le VIH ?", language="fr")
@@ -74,7 +75,7 @@ def test_context_keeps_three_relevant_excerpts_of_at_most_600_characters(monkeyp
     monkeypatch.setattr(documents, "get_settings", lambda: settings)
     monkeypatch.setattr(documents.ollama, "embed", lambda texts, **kwargs: [[0.0]])
     relevant = "Background. " * 40 + "HIV stands for Human Immunodeficiency Virus. " + "Unrelated. " * 60
-    monkeypatch.setattr(documents.vectors, "similar", lambda vector, k: [
+    monkeypatch.setattr(pgvector_retriever.vectors, "similar", lambda vector, k: [
         {"score": 0.9 - index / 100, "file_name": f"guide{index}.pdf",
          "page": index + 1, "content": relevant}
         for index in range(4)])
@@ -137,7 +138,7 @@ def test_legacy_research_chunks_are_tagged_in_the_retrieved_context(monkeypatch)
     settings = SimpleNamespace(top_k=4, min_score=0.55, max_context_chars=7000)
     monkeypatch.setattr(documents, "get_settings", lambda: settings)
     monkeypatch.setattr(documents.ollama, "embed", lambda texts, **kwargs: [[0.0]])
-    monkeypatch.setattr(documents.vectors, "similar", lambda vector, k: [
+    monkeypatch.setattr(pgvector_retriever.vectors, "similar", lambda vector, k: [
         {"file_name": "study.pdf", "page": 1, "score": 0.9,
          "content": "1. INTRODUCTION Prior work was limited."},
         {"file_name": "study.pdf", "page": 3, "score": 0.7,
@@ -181,7 +182,7 @@ def test_research_retrieval_recovers_attitude_table_below_global_threshold(monke
     settings = SimpleNamespace(top_k=4, min_score=0.55, max_context_chars=7000)
     monkeypatch.setattr(documents, "get_settings", lambda: settings)
     monkeypatch.setattr(documents.ollama, "embed", lambda texts, **kwargs: [[0.0]])
-    monkeypatch.setattr(documents.vectors, "similar", lambda vector, k: [
+    monkeypatch.setattr(pgvector_retriever.vectors, "similar", lambda vector, k: [
         {"file_name": "study.pdf", "page": 1, "score": 0.91,
          "content": "[RAG section=introduction type=prose]\nBackground"},
         {"file_name": "study.pdf", "page": 1, "score": 0.80,
@@ -235,7 +236,7 @@ def test_research_search_expands_to_retrieve_attitude_table(monkeypatch):
                         "Table 3. Stigmatizing attitudes."},
         ]
 
-    monkeypatch.setattr(documents.vectors, "similar", similar)
+    monkeypatch.setattr(pgvector_retriever.vectors, "similar", similar)
 
     context, _ = documents.get_doc_context(
         "Do you have any clues about HIV in Saudi Arabia?")
@@ -255,3 +256,22 @@ def test_useless_document_response_is_rejected(monkeypatch):
 
     assert result.text.startswith("I cannot find this information in the available documents.")
     assert "guide.pdf - page 1" in result.text
+
+
+def test_get_doc_context_uses_the_retriever_interface(monkeypatch):
+    settings = SimpleNamespace(top_k=4, min_score=0.55, max_context_chars=1000)
+    monkeypatch.setattr(documents, "get_settings", lambda: settings)
+    calls = []
+
+    class FakeRetriever:
+        def search(self, query, k, stage="embedding"):
+            calls.append((query, k))
+            return [{"score": 0.9, "file_name": "mhm.pdf", "page": 4, "content": "MHM guideline text"}]
+
+    monkeypatch.setattr(documents, "get_retriever", lambda: FakeRetriever())
+
+    context, sources = documents.get_doc_context("What is MHM?")
+
+    assert calls == [("What is MHM?", 32)]
+    assert "MHM guideline text" in context
+    assert sources == [(0.9, "mhm.pdf - page 4")]
