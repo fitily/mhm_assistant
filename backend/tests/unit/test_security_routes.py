@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from app.core import security
 from app.core.config import get_settings
-from app.core.errors import SupersetAuthError
+from app.core.errors import SupersetAuthError, SupersetError
 from app.main import create_app
 from app.services import auth_service, superset_service
 
@@ -38,6 +38,12 @@ class Stub:
         if self.error:
             raise self.error
         return "GUEST-TOKEN"
+
+    def list_embedded_dashboards(self):
+        # Superset en panne (ex. login refusé) : la synchronisation échoue et le catalogue local prend le relais
+        if self.error:
+            raise self.error
+        raise SupersetError("synchronisation non simulée")
 
 
 @pytest.fixture
