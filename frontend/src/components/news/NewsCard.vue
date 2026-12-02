@@ -39,6 +39,10 @@ const image = computed(() => (!failed.value && /^https:\/\//i.test(props.article
         referrerpolicy="no-referrer"
         @error="failed = true"
       />
+      <!-- Recherches (revues) sans image : pictogramme « loupe médicale » sur fond clair -->
+      <span v-else-if="article.category === 'research'" class="placeholder placeholder--research">
+        <img src="/images/medical-research.png" alt="" width="200" height="200" decoding="async" />
+      </span>
       <span v-else class="placeholder"><AppIcon :name="meta.icon" :size="34" /></span>
     </component>
 
@@ -109,6 +113,17 @@ const image = computed(() => (!failed.value && /^https:\/\//i.test(props.article
   place-items: center;
   color: rgba(255, 255, 255, 0.92);
   background: linear-gradient(135deg, var(--mhm-blue), var(--mhm-slate));
+}
+/* recherches : l'image fournie (trait noir sur fond transparent) sur fond bleu clair, proportions conservées */
+.placeholder--research {
+  background: linear-gradient(135deg, var(--mhm-blue-50), var(--mhm-blue-100));
+}
+.thumb .placeholder--research img {
+  width: auto;
+  height: 66%;
+  max-width: 66%;
+  aspect-ratio: 1;
+  object-fit: contain;
 }
 
 .body {
