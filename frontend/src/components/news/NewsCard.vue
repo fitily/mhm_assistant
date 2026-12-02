@@ -39,9 +39,15 @@ const image = computed(() => (!failed.value && /^https:\/\//i.test(props.article
         referrerpolicy="no-referrer"
         @error="failed = true"
       />
-      <!-- Recherches (revues) sans image : pictogramme « loupe médicale » sur fond clair -->
+      <!-- Recherches (revues) sans image : « loupe médicale » surmontant une petite fiole de laboratoire -->
       <span v-else-if="article.category === 'research'" class="placeholder placeholder--research">
-        <img src="/images/medical-research.png" alt="" width="200" height="200" decoding="async" />
+        <img src="/images/medical-research.png" alt="" width="160" height="160" decoding="async" />
+        <svg class="lab" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path class="lab-liquid" d="M7.3 14.4h9.4l2 3.3a1.2 1.2 0 0 1-1 1.8H6.3a1.2 1.2 0 0 1-1-1.8l2-3.3Z" />
+          <path class="lab-glass" d="M9.6 3.5h4.8M10.6 3.5v4.9l-5 8.4a1.6 1.6 0 0 0 1.4 2.4h10a1.6 1.6 0 0 0 1.4-2.4l-5-8.4V3.5" />
+          <circle class="lab-bubble" cx="10.9" cy="17" r="0.9" />
+          <circle class="lab-bubble" cx="13.6" cy="15.6" r="0.6" />
+        </svg>
       </span>
       <span v-else class="placeholder"><AppIcon :name="meta.icon" :size="34" /></span>
     </component>
@@ -114,16 +120,43 @@ const image = computed(() => (!failed.value && /^https:\/\//i.test(props.article
   color: rgba(255, 255, 255, 0.92);
   background: linear-gradient(135deg, var(--mhm-blue), var(--mhm-slate));
 }
-/* recherches : l'image fournie (trait noir sur fond transparent) sur fond bleu clair, proportions conservées */
+/* recherches : l'image fournie (trait noir sur fond transparent, marges transparentes rognées) sur fond bleu clair,
+   proportions conservées */
 .placeholder--research {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3%;
   background: linear-gradient(135deg, var(--mhm-blue-50), var(--mhm-blue-100));
 }
 .thumb .placeholder--research img {
   width: auto;
-  height: 66%;
-  max-width: 66%;
-  aspect-ratio: 1;
+  height: 54%;
+  aspect-ratio: 160 / 160;
   object-fit: contain;
+}
+/* petite fiole sous la loupe : trait fin comme la loupe, liquide aux couleurs MHM */
+.placeholder--research .lab {
+  height: 27%;
+  width: auto;
+  aspect-ratio: 1;
+  overflow: visible;
+}
+.lab-glass {
+  fill: none;
+  stroke: var(--mhm-slate-dark);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lab-liquid {
+  fill: var(--mhm-blue);
+  opacity: 0.85;
+}
+.lab-bubble {
+  fill: #fff;
+  opacity: 0.9;
 }
 
 .body {
