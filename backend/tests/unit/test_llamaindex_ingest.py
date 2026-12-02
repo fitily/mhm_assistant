@@ -75,11 +75,18 @@ def test_documents_keep_file_and_page_out_of_the_embedded_text():
 
 def test_splitter_chunks_inherit_file_and_page():
     pytest.importorskip("llama_index.core")
-    from llama_index.core.node_parser import SentenceSplitter
-
     docs = li.build_documents("mhm.pdf", [(2, " ".join(f"Phrase numéro {i}." for i in range(400)))])
-    nodes = SentenceSplitter(chunk_size=li.CHUNK_TOKENS, chunk_overlap=li.CHUNK_OVERLAP_TOKENS
-                             ).get_nodes_from_documents(docs)
+    nodes = li.make_splitter().get_nodes_from_documents(docs)  # sans NLTK : aucun téléchargement
 
     assert len(nodes) > 1
     assert all(n.metadata == {"file_name": "mhm.pdf", "page": 2} for n in nodes)
+
+
+def test_sentence_split_keeps_the_text_intact():
+    text = "First sentence. Second one!\nThird? Fourth, no stop"
+
+    parts = li.split_sentences(text)
+
+    assert "".join(parts) == text
+    assert [p.strip() for p in parts] == ["First sentence.", "Second one!", "Third?", "Fourth, no stop"]
+    assert li.split_sentences("") == []

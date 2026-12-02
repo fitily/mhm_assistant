@@ -5,12 +5,29 @@ PDF (pypdf) → un `Document` par page (métadonnées file_name, page) → `Sent
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from app.infrastructure.rag import store
 from app.infrastructure.rag.llamaindex_setup import configure_llamaindex
 
 CHUNK_TOKENS, CHUNK_OVERLAP_TOKENS = 400, 50  # ≈ les 1500 caractères d'avant
+
+
+def split_sentences(text: str) -> list[str]:
+    """Coupe après « . ! ? » en gardant les espaces : la concaténation redonne exactement le texte.
+
+    Remplace le découpage NLTK de LlamaIndex, qui télécharge des données au premier usage (réseau obligatoire, et
+    refusé par NLTK si le dossier du paquet est modifiable par d'autres comptes).
+    """
+    return [part for part in re.split(r"(?<=[.!?])(?=\s)", text) if part]
+
+
+def make_splitter():
+    from llama_index.core.node_parser import SentenceSplitter
+
+    return SentenceSplitter(
+        chunk_size=CHUNK_TOKENS, chunk_overlap=CHUNK_OVERLAP_TOKENS, chunking_tokenizer_fn=split_sentences)
 
 
 def extract_pages(path: Path) -> list[tuple[int, str]]:
@@ -46,11 +63,8 @@ def build_documents(file_name: str, pages: list[tuple[int, str]]) -> list:
 def _index(file_name: str, pages: list[tuple[int, str]]) -> int:
     """Découpe, vectorise et stocke les pages d'un PDF. Retourne le nombre de passages."""
     from llama_index.core import Settings, StorageContext, VectorStoreIndex
-    from llama_index.core.node_parser import SentenceSplitter
-
     configure_llamaindex()
-    splitter = SentenceSplitter(chunk_size=CHUNK_TOKENS, chunk_overlap=CHUNK_OVERLAP_TOKENS)
-    nodes = splitter.get_nodes_from_documents(build_documents(file_name, pages))
+    nodes = make_splitter().get_nodes_from_documents(build_documents(file_name, pages))
     VectorStoreIndex(
         nodes,
         storage_context=StorageContext.from_defaults(vector_store=store.get_vector_store()),
