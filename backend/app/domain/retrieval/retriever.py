@@ -8,6 +8,8 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Protocol
 
+from app.core.config import get_settings
+
 
 class DocumentRetriever(Protocol):
     def search(self, query: str, k: int, stage: str = "embedding") -> list[dict]:
@@ -21,5 +23,9 @@ class DocumentRetriever(Protocol):
 
 @lru_cache(maxsize=1)
 def get_retriever() -> DocumentRetriever:
+    """RAG_BACKEND=llamaindex : LlamaIndex (table data_documents_kb) ; sinon l'ancien moteur (table documents_kb)."""
+    if get_settings().rag_backend == "llamaindex":
+        from app.infrastructure.rag.llamaindex_retriever import LlamaIndexRetriever
+        return LlamaIndexRetriever()
     from app.infrastructure.rag.pgvector_retriever import PgVectorRetriever
     return PgVectorRetriever()

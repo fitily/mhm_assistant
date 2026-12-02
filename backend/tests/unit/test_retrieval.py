@@ -1,8 +1,24 @@
 from types import SimpleNamespace
 
+import pytest
+
+from app.core.config import get_settings
+from app.domain.retrieval.retriever import get_retriever
+
 from app.domain.retrieval import documents
 from app.infrastructure.rag import pgvector_retriever
 from app.services import chat_service
+
+
+@pytest.fixture(autouse=True)
+def legacy_backend(monkeypatch):
+    """Ces tests simulent l'ancien moteur : on ignore le RAG_BACKEND de l'environnement de développement."""
+    monkeypatch.setenv("RAG_BACKEND", "pgvector")
+    get_settings.cache_clear()
+    get_retriever.cache_clear()
+    yield
+    get_settings.cache_clear()
+    get_retriever.cache_clear()
 
 
 def test_below_threshold_returns_no_context(monkeypatch):

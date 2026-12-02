@@ -53,3 +53,16 @@ Tant que la bascule (3.5) n'est pas faite, l'ancien moteur reste le défaut. Pou
     python scripts/ingest_documents.py data/documents --reset --llamaindex
 
 Sans `--reset`, les PDF déjà indexés (même nom de fichier) sont ignorés.
+
+## Retriever LlamaIndex (étape 3.3)
+
+`infrastructure/rag/llamaindex_retriever.py` : `VectorStoreIndex.from_vector_store(PGVectorStore)` →
+`as_retriever(similarity_top_k=k)`. Il respecte l'interface `DocumentRetriever` (liste de `{file_name, page, content,
+score}`) : le classement, les prompts et les garde-fous ne changent pas.
+
+Le moteur est choisi par `RAG_BACKEND` : `pgvector` (défaut, ancien moteur, table `documents_kb`) ou `llamaindex`
+(table `data_documents_kb`). Ce réglage disparaîtra à la bascule (étape 3.5 / nettoyage).
+
+Vérifier que les scores sont sur la même échelle que `MIN_SCORE` :
+
+    python scripts/check_retriever.py "votre question"
