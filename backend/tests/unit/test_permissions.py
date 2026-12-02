@@ -1,4 +1,4 @@
-"""Droits par rôle : un médecin n'a que les documents, un administrateur que les statistiques."""
+"""Droits par rôle : documents (RAG) pour les deux rôles ; statistiques (SQL) et dashboards pour l'administrateur seul."""
 import datetime as dt
 
 import jwt
@@ -41,7 +41,7 @@ def isolated(monkeypatch):
 
 @pytest.mark.parametrize(("role", "mode", "expected"), [
     ("doctor", "DOCS", True), ("doctor", "CHAT", True), ("doctor", "SQL", False),
-    ("admin", "SQL", True), ("admin", "CHAT", True), ("admin", "DOCS", False),
+    ("admin", "SQL", True), ("admin", "CHAT", True), ("admin", "DOCS", True),
     (None, "CHAT", False), ("root", "SQL", False), ("doctor", "DASHBOARD", False), ("admin", "DASHBOARD", True),
 ])
 def test_is_allowed(role, mode, expected):
@@ -58,13 +58,12 @@ def test_doctor_cannot_get_statistics(isolated):
     assert isolated["audit"][0][3] == "forbidden:SQL"  # l'essai est tracé dans le journal d'audit
 
 
-def test_admin_cannot_get_document_answers(isolated):
+def test_admin_gets_document_answers(isolated):
     result = chat_service.answer(DOCS_FR, role="admin", user="admin@mhm.org")
 
-    assert result.mode == "CHAT"
-    assert "pour votre profil (administrateur)" in result.text
-    assert isolated["docs"] == 0
-    assert isolated["audit"][0][3] == "forbidden:DOCS"
+    assert result.mode == "DOCS"
+    assert "forbidden" not in (result.audit_stage or "")
+    assert (isolated["docs"], isolated["sql"]) == (1, 0)
 
 
 def test_refusal_follows_the_language_of_the_question():
@@ -76,7 +75,8 @@ def test_refusal_follows_the_language_of_the_question():
 def test_each_role_keeps_its_own_source(isolated):
     assert chat_service.answer(STATS_FR, role="admin").mode == "SQL"
     assert chat_service.answer(DOCS_FR, role="doctor").mode == "DOCS"
-    assert (isolated["sql"], isolated["docs"]) == (1, 1)
+    assert chat_service.answer(DOCS_FR, role="admin").mode == "DOCS"  # le RAG est ouvert aux deux rôles
+    assert (isolated["sql"], isolated["docs"]) == (1, 2)
 
 
 @pytest.mark.parametrize("role", ["doctor", "admin"])
@@ -87,12 +87,25 @@ def test_greeting_is_allowed_for_both_roles(role):
     assert "iA'mbovo" in result.text
 
 
-@pytest.mark.parametrize(("role", "forced"), [("doctor", "SQL"), ("admin", "DOCS")])
-def test_forced_mode_cannot_bypass_the_role(isolated, role, forced):
-    result = chat_service.answer("Combien de patients ?", role=role, forced=forced)
+def test_forced_mode_cannot_bypass_the_role(isolated):
+    result = chat_service.answer("Combien de patients ?", role="doctor", forced="SQL")
 
-    assert result.audit_stage == f"forbidden:{forced}"
+    assert result.audit_stage == "forbidden:SQL"
     assert (isolated["sql"], isolated["docs"]) == (0, 0)
+
+
+def test_forced_documents_mode_is_allowed_for_both_roles(isolated):
+    for role in ("doctor", "admin"):
+        assert chat_service.answer("What is a pediatric service?", role=role, forced="DOCS").mode == "DOCS"
+    assert (isolated["sql"], isolated["docs"]) == (0, 2)
+
+
+def test_capabilities_follow_the_role():
+    admin = chat_service.answer("What can you do?", role="admin").text
+    doctor = chat_service.answer("What can you do?", role="doctor").text
+
+    assert "loaded documents" in admin and "loaded documents" in doctor  # le RAG est annoncé aux deux rôles
+    assert "numerical questions" in admin and "numerical questions" not in doctor  # le SQL, à l'administrateur seul
 
 
 def test_no_role_means_no_restriction_for_local_tools(isolated):
@@ -140,6 +153,13 @@ def test_api_doctor_gets_documents(client):
     response = client.post("/v1/chat", json={"question": DOCS_FR}, headers=_headers("doctor"))
 
     assert response.json()["mode"] == "DOCS"
+
+
+def test_api_admin_gets_documents(client, isolated):
+    response = client.post("/v1/chat", json={"question": DOCS_FR}, headers=_headers("admin"))
+
+    assert response.json()["mode"] == "DOCS"
+    assert isolated["docs"] == 1
 
 
 def test_api_forced_mode_is_still_checked(client, isolated):

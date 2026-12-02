@@ -169,7 +169,7 @@ def test_usage_guide_is_fixed_and_follows_the_role(question, isolated):
     admin = chat_service.answer(question, role="admin")
     assert admin.mode == "CHAT" and isolated["audit"][-1][3] == "usage_guide"
     assert "1." in admin.text and "dashboard" in admin.text.lower() or "tableau" in admin.text.lower()
-    assert "sources" not in admin.text.lower() or "Check the sources" not in admin.text
+    assert "source" in admin.text.lower()  # l'administrateur a aussi les documents (RAG), avec leurs sources
     doctor = chat_service.answer(question, role="doctor")
     assert "source" in doctor.text.lower() and "dashboard" not in doctor.text.lower() \
         and "tableau" not in doctor.text.lower()

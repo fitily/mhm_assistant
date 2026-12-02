@@ -15,7 +15,7 @@ from fastapi import HTTPException, status
 from app.core.config import get_settings
 
 ROLE_DOCTOR = "doctor"  # accès aux documents (RAG) uniquement
-ROLE_ADMIN = "admin"    # accès aux statistiques (SQL) et aux dashboards Superset uniquement
+ROLE_ADMIN = "admin"    # documents (RAG), statistiques (SQL) et dashboards Superset
 ROLES = frozenset({ROLE_DOCTOR, ROLE_ADMIN})
 MIN_SECRET_LENGTH = 32
 

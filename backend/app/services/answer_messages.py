@@ -55,7 +55,8 @@ RESULTS_CALCULATED = {
     "en": "Here are the calculated results.",
     "mg": "Ireto ny valin'ny kajy.",
 }
-# Refus selon le rôle : un médecin n'a pas les statistiques, un administrateur n'a pas les documents.
+# Refus selon le rôle : un médecin n'a ni les statistiques ni les dashboards. (« DOCS » est ouvert aux deux rôles : ce
+# message n'est plus atteint tant que domain/permissions.py ne le restreint pas à nouveau.)
 MODE_FORBIDDEN = {
     "SQL": {
         "fr": ("Les statistiques ne sont pas disponibles pour votre profil (médecin). "
