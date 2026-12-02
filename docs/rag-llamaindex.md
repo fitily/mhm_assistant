@@ -66,3 +66,15 @@ Le moteur est choisi par `RAG_BACKEND` : `pgvector` (défaut, ancien moteur, tab
 Vérifier que les scores sont sur la même échelle que `MIN_SCORE` :
 
     python scripts/check_retriever.py "votre question"
+
+## Recherche multilingue (étape 3.4a)
+
+Le document de référence (Quality Metrics MHM) est en anglais avec des paragraphes en malagasy.
+
+- **Recherche directe** : la question est vectorisée telle quelle (bge-m3 est multilingue). Une question malagasy
+  retrouve donc directement les paragraphes malagasy, sans passer par une traduction.
+- **Traduction en secours** : si aucun passage n'atteint `MIN_SCORE`, la question est traduite en anglais et cherchée
+  une seconde fois ; les résultats sont fusionnés (meilleur score par passage).
+- **Routage** (`domain/router.py`) : une question sous forme interrogative (« ? » ou mot interrogatif en français,
+  anglais, malagasy) qui n'est pas statistique va vers les documents, même sans mot-clé médical connu. Un chiffre
+  n'impose plus les statistiques à une question documentaire (« les 5 étapes de l'hygiène des mains ? »).

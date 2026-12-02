@@ -31,19 +31,45 @@ def test_below_threshold_returns_no_context(monkeypatch):
     assert documents.get_doc_context("question") == ("", [])
 
 
-def test_french_query_is_translated_before_vector_search(monkeypatch):
+def test_non_english_query_is_searched_as_written_without_translation(monkeypatch):
     settings = SimpleNamespace(top_k=4, min_score=0.55, max_context_chars=1000)
     monkeypatch.setattr(documents, "get_settings", lambda: settings)
-    monkeypatch.setattr(documents.ollama, "complete", lambda *args, **kwargs: "What is HIV?")
+
+    def no_translation(*args, **kwargs):
+        raise AssertionError("Pas de traduction quand la recherche directe trouve un passage.")
+
+    monkeypatch.setattr(documents.ollama, "complete", no_translation)
     embedded = []
     monkeypatch.setattr(documents.ollama, "embed",
                         lambda texts, **kwargs: embedded.extend(texts) or [[0.0]])
     monkeypatch.setattr(pgvector_retriever.vectors, "similar", lambda vector, k: [
-        {"score": 0.56, "file_name": "guide.pdf", "page": 1, "content": "HIV definition"}])
+        {"score": 0.6, "file_name": "qc.pdf", "page": 84, "content": "Aza mahandro sakafo iray efitra"}])
+
+    context, sources = documents.get_doc_context("Inona no tokony hatao ?", language="mg")
+
+    assert embedded == ["Inona no tokony hatao ?"]
+    assert "Aza mahandro sakafo" in context
+    assert sources == [(0.6, "qc.pdf - page 84")]
+
+
+def test_translation_is_only_a_fallback_when_nothing_passes_the_threshold(monkeypatch):
+    settings = SimpleNamespace(top_k=4, min_score=0.55, max_context_chars=1000)
+    monkeypatch.setattr(documents, "get_settings", lambda: settings)
+    monkeypatch.setattr(documents.ollama, "complete", lambda *args, **kwargs: "What is HIV?")
+    embedded = []
+
+    def embed(texts, **kwargs):
+        embedded.extend(texts)
+        return [[float(len(embedded))]]
+
+    monkeypatch.setattr(documents.ollama, "embed", embed)
+    monkeypatch.setattr(pgvector_retriever.vectors, "similar", lambda vector, k: [
+        {"score": 0.40 if vector[0] == 1.0 else 0.56, "file_name": "guide.pdf", "page": 1,
+         "content": "HIV definition"}])
 
     context, sources = documents.get_doc_context("C'est quoi le VIH ?", language="fr")
 
-    assert embedded == ["What is HIV?"]
+    assert embedded == ["C'est quoi le VIH ?", "What is HIV?"]
     assert "HIV definition" in context
     assert sources == [(0.56, "guide.pdf - page 1")]
 

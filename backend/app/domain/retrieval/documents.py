@@ -48,7 +48,7 @@ def get_doc_context(
 ) -> tuple[str, list[tuple[float, str]]]:
     """Retourne (contexte pour le prompt, sources[(score, « fichier - page N »)])."""
     settings = get_settings()
-    query = _english_query(question, history, language)
+    query = question  # recherche directe : bge-m3 est multilingue (le malagasy du document n'est pas traduit)
     retriever = get_retriever()
     search_started = time.perf_counter()
     candidate_count = min(max(settings.top_k * 6, 32), 48)
@@ -59,6 +59,21 @@ def get_doc_context(
         prompt_tokens=ollama.estimate_tokens(query),
         result_tokens=len(retrieved),
     )
+    if language != "en" and not any(hit["score"] >= settings.min_score for hit in retrieved):
+        # Secours : rien d'assez proche avec la question telle quelle. On réessaie avec sa version anglaise.
+        translated = _english_query(question, history, language)
+        if translated and translated.casefold() != question.casefold():
+            extra = retriever.search(translated, candidate_count, stage="embedding de la requête traduite")
+            direct_best = max((hit["score"] for hit in retrieved), default=0.0)
+            merged_hits: dict[tuple[str, int | None, str], dict] = {}
+            for hit in retrieved + extra:
+                key = (hit["file_name"], hit["page"], hit["content"])
+                if key not in merged_hits or hit["score"] > merged_hits[key]["score"]:
+                    merged_hits[key] = dict(hit)
+            retrieved = sorted(merged_hits.values(), key=lambda hit: hit["score"], reverse=True)
+            if extra and extra[0]["score"] > direct_best:
+                query = translated  # sert aussi à choisir l'extrait le plus pertinent
+            debug_trace("RAG secours", reason="aucun passage au-dessus du seuil", search_query=translated)
     debug_trace(
         "RAG passages",
         question=question,

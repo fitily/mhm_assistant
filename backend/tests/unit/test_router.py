@@ -25,6 +25,15 @@ from app.schemas.chat import ClearRequest
     ("résume notre conversation", "chat"),
     ("Merci, combien de patients ?", "sql"),
     ("Bonjour", "chat"),
+    # questions sur un document de référence, sans mot-clé médical connu (manuel qualité MHM)
+    ("Inona no tokony hataon'ny Ray aman-dreny rehefa teraka tsy tonga volana ny zanany?", "docs"),
+    ("What are the 5 steps of hand hygiene?", "docs"),
+    ("Quelles sont les 3 étapes du contrôle qualité ?", "docs"),
+    ("Ahoana ny fomba fanamafisana ny tanana", "docs"),
+    # les chiffres sans question documentaire restent des statistiques
+    ("Diagnostics en 2025", "sql"),
+    ("Visites 2025", "sql"),
+    ("How many patients in 2025?", "sql"),
 ])
 def test_deterministic_routes_do_not_call_llm(monkeypatch, question, expected):
     def unexpected(*args, **kwargs):

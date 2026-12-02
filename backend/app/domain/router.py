@@ -216,6 +216,14 @@ def quick_reply(question: str, allow_chat_replies: bool = True) -> tuple[str, st
     return None
 
 
+# Question posée sous forme interrogative (français, anglais, malagasy) : point d'interrogation, ou mot interrogatif en
+# début de phrase. Sert à envoyer vers les documents une question sans mot-clé médical connu (ex. un manuel qualité).
+_QUESTION = re.compile(
+    r"\?|^\W*(?:what|which|who|when|where|why|how|is|are|do|does|should|"
+    r"quel|quelle|quels|quelles|qui|quand|où|pourquoi|comment|que|qu['’]est|"
+    r"inona|iza|aiza|oviana|rahoviana|ahoana|nahoana|ve)\b", re.I)
+
+
 def _deterministic(question: str) -> str:
     if _IDENTITY.search(question):
         return "chat"
@@ -223,11 +231,13 @@ def _deterministic(question: str) -> str:
         return "chat"
     if _CORRECTION_OR_EXPLANATION.search(question) and not is_medical(question):
         return "chat"
-    if _SQL.search(question) or re.search(r"\d", question):
+    question_like = bool(_QUESTION.search(question))
+    # Un chiffre n'impose pas les statistiques pour une question documentaire (« les 5 étapes de l'hygiène des mains ? »).
+    if _SQL.search(question) or (re.search(r"\d", question) and (_DATA.search(question) or not question_like)):
         return "sql"
     if _DOCS.search(question) or (_DATA.search(question) and re.search(r"\b(?:quel|quelle|what|which)\b", question, re.I)):
         return "docs"
-    return "chat"
+    return "docs" if question_like else "chat"
 
 
 def route(question: str, history=None) -> Route:
