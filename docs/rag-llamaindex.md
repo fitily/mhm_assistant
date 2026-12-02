@@ -41,3 +41,15 @@ Le chat, l'API et le frontend ne voient que cela.
 - **Vérification sur votre machine** : `python scripts/check_llamaindex.py` contrôle les paquets, les embeddings
   (dimension), l'extension pgvector, puis crée, interroge et supprime une table de test, en affichant le nom réel de
   la table créée par LlamaIndex.
+
+## Ingestion LlamaIndex (étape 3.2)
+
+`backend/app/infrastructure/rag/llamaindex_ingest.py` : PDF (pypdf) → un `Document` par page (métadonnées `file_name`,
+`page`, exclues du texte vectorisé) → `SentenceSplitter` (400 jetons, chevauchement 50) → embeddings Ollama bge-m3 →
+`PGVectorStore` (table unique `data_documents_kb`, voir `infrastructure/rag/store.py`).
+
+Tant que la bascule (3.5) n'est pas faite, l'ancien moteur reste le défaut. Pour indexer avec LlamaIndex :
+
+    python scripts/ingest_documents.py data/documents --reset --llamaindex
+
+Sans `--reset`, les PDF déjà indexés (même nom de fichier) sont ignorés.
