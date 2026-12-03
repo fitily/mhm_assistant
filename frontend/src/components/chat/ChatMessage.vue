@@ -8,7 +8,13 @@ const props = defineProps({
 defineEmits(['retry'])
 
 const isUser = computed(() => props.message.role === 'user')
-const html = computed(() => (isUser.value ? '' : renderMarkdown(props.message.content)))
+// Le backend termine le texte par « Sources : … » ; la liste « Sources » ci-dessous les affiche déjà : on ne montre qu'une fois.
+const SOURCES_LINE = /(?:^|\n)[ \t]*(?:Sources?|Loharano)[ \t]*:[^\n]*\s*$/i
+const visibleContent = computed(() => {
+  const content = String(props.message.content ?? '')
+  return props.message.sources?.length ? content.replace(SOURCES_LINE, '').trimEnd() : content
+})
+const html = computed(() => (isUser.value ? '' : renderMarkdown(visibleContent.value)))
 const time = computed(() =>
   new Date(props.message.time).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
 )
