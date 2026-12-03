@@ -39,7 +39,7 @@ make test                       # tests unitaires et intégration documentaire l
 
 Les conversations gardent les 10 derniers échanges; `/clear` les efface dans le CLI
 et `POST /v1/clear` les efface pour une session API. Le seuil RAG se règle avec
-`MIN_SCORE` (défaut `0.55`) dans `.env`; seuls les passages au-dessus du seuil sont envoyés au LLM.
+`MIN_SCORE` (défaut `0.45`, calibré avec `scripts/eval_retrieval.py`) dans `.env`; seuls les passages au-dessus du seuil sont envoyés au LLM.
 `MHM_DEBUG=1` affiche localement les requêtes de recherche, scores, extraits et motifs de rejet.
 Le CLI affiche le mode sous chaque réponse; l'API renvoie `text`, `sender`, `mode`, les sources et les données.
 La constante `ASSISTANT_NAME` définit le nom utilisé par le CLI, l'API et les prompts.

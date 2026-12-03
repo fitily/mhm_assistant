@@ -90,7 +90,7 @@ def get_settings() -> Settings:
         embed_model=os.getenv("EMBED_MODEL", "bge-m3"),
         num_ctx=int(os.getenv("NUM_CTX", "4096")),
         top_k=int(os.getenv("TOP_K", "4")),
-        min_score=float(os.getenv("MIN_SCORE", "0.55")),
+        min_score=float(os.getenv("MIN_SCORE", "0.45")),
         max_sql_rows=50,
         max_result_chars=2500,
         sql_max_attempts=2,
