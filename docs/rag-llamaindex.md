@@ -87,3 +87,13 @@ Le document de référence (Quality Metrics MHM) est en anglais avec des paragra
   Si la réponse générée n'est pas en malagasy, l'utilisateur reçoit un message court puis les extraits du document
   (`DOCS_LANGUAGE_FALLBACK`, `services/answer_messages.py`) avec leurs sources, au lieu d'un message d'erreur du modèle.
 - Pour le français et l'anglais, le comportement est inchangé (traduction puis rejet si la langue reste incorrecte).
+
+## Évaluation de la recherche (étape 3.4d)
+
+Les questions de référence sont dans `backend/tests/gold/rag_retrieval.yaml` (pages attendues ; `pages: []` pour une
+question hors document). Chaque question réellement posée qui pose problème s'y ajoute, en vérifiant la page dans le PDF.
+
+    python scripts/eval_retrieval.py
+
+Le script affiche, par question, le rang et le score du passage attendu, puis le hit@3 et la plage de `MIN_SCORE` qui
+garde les bons passages tout en rejetant les questions hors document (logique dans `infrastructure/rag/evaluation.py`).

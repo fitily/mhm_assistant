@@ -1,0 +1,16 @@
+# Jeu d'évaluation du RAG (voir scripts/eval_retrieval.py). Document : manuel Quality Metrics (QC) de MHM.
+#   pages : pages où se trouve la réponse (une seule suffit pour que la question compte comme retrouvée)
+#   pages: []  = question hors document : aucun passage ne devrait dépasser MIN_SCORE
+# Ajoutez ici chaque question réelle posée au chatbot, en vérifiant la page dans le PDF.
+
+# Pages relevées lors des essais : à confirmer dans le PDF.
+- {question: "What is a pediatric service?", lang: en, pages: [1, 5]}
+- {question: "healthy food as part of good health", lang: en, pages: [10, 124]}
+
+# Passages en malagasy (pages 83 à 85, vérifiées dans la base).
+- {question: "Inona no tokony hataon'ny Ray aman-dreny rehefa teraka tsy tonga volana ny zanany?", lang: mg, pages: [83, 84, 85]}
+
+# Hors document : le chatbot doit répondre qu'il ne trouve pas l'information.
+- {question: "What is the capital of France?", lang: en, pages: []}
+- {question: "Quelle est la capitale de la France ?", lang: fr, pages: []}
+- {question: "Inona ny renivohitr'i Frantsa?", lang: mg, pages: []}
