@@ -39,9 +39,9 @@ _WHO_TEXT = {
 _INTRO = {"fr": "Voici ce que je peux faire :", "en": "Here is what I can do:", "mg": "Ireto no azoko atao:"}
 _ABILITIES = {
     "DOCS": {
-        "fr": "chercher des informations médicales dans les documents chargés, en citant mes sources ;",
-        "en": "look up medical information in the loaded documents, citing my sources;",
-        "mg": "mitady fampahalalana ara-pahasalamana ao amin'ny antontan-taratasy voatondro, miaraka amin'ny loharano;",
+        "fr": "chercher des informations dans les documents Quality Metrics (QM) de MHM, en citant mes sources (je n'ai pas de documentation médicale générale) ;",
+        "en": "look up information in the MHM Quality Metrics (QM) documents, citing my sources (I have no general medical documentation);",
+        "mg": "mitady fampahalalana ao amin'ny antontan-taratasy Quality Metrics (QM) an'ny MHM, miaraka amin'ny loharano (tsy manana antontan-taratasy ara-pitsaboana ankapobeny aho);",
     },
     "SQL": {
         "fr": "répondre aux questions chiffrées sur les données de MHM (patients, visites…) ;",
@@ -112,11 +112,11 @@ _GUIDE_TITLE = {
 }
 _GUIDE_STEPS = {
     "DOCS": {
-        "fr": ["**Rechercher dans les documents.** Écrivez votre question médicale avec vos mots, par exemple « Quels sont les symptômes du VIH ? ». Je réponds uniquement à partir des documents chargés.",
-               "**Vérifier les sources.** Sous chaque réponse issue des documents, les sources utilisées sont listées avec un score de pertinence. Consultez-les pour vérifier l'information avant de vous y fier."],
-        "en": ["**Search the documents.** Type your medical question in your own words, for example “What are the symptoms of HIV?”. I answer only from the loaded documents.",
+        "fr": ["**Rechercher dans les documents.** Écrivez votre question sur Quality Metrics (QM) avec vos mots, par exemple « Qu'est-ce qu'un service de pédiatrie ? ». Je réponds uniquement à partir des documents QM ; les questions médicales générales ne sont pas couvertes.",
+               "**Vérifier les sources.** Sous chaque réponse issue des documents QM, les sources utilisées sont listées avec un score de pertinence. Consultez-les pour vérifier l'information avant de vous y fier."],
+        "en": ["**Search the documents.** Type your Quality Metrics (QM) question in your own words, for example “What is a pediatric service?”. I answer only from the QM documents; general medical questions are not covered.",
                "**Check the sources.** Under each answer taken from the documents, the sources used are listed with a relevance score. Open them to verify the information before relying on it."],
-        "mg": ["**Mitady ao anaty antontan-taratasy.** Soraty amin'ny teninao ny fanontanianao ara-pahasalamana, ohatra: « Inona ny soritr'aretin'ny VIH? ». Ny antontan-taratasy voatondro ihany no ihoarako valiny.",
+        "mg": ["**Mitady ao anaty antontan-taratasy.** Soraty amin'ny teninao ny fanontanianao momba ny Quality Metrics (QM), ohatra: « Inona no atao hoe sampan'ny pediatrie? ». Ny antontan-taratasy QM ihany no ihoarako valiny; tsy voafaha ny fanontaniana ara-pitsaboana ankapobeny.",
                "**Hamarino ny loharano.** Eo ambanin'ny valiny rehetra avy amin'ny antontan-taratasy dia lisitra ny loharano nampiasaina miaraka amin'ny isa maneho ny fifandraisana. Jereo izany alohan'ny hitokisana ny fampahalalana."],
     },
     "SQL": {

@@ -96,7 +96,7 @@ def test_empty_retrieval_does_not_call_the_llm(monkeypatch):
 
     result = chat_service._docs("question", "fr", [])
 
-    assert result.text == "Je ne trouve pas cette information dans les documents disponibles."
+    assert result.text == "Je ne trouve pas cette information dans les documents Quality Metrics (QM) disponibles. Ma base documentaire ne contient que ces documents."
 
 
 def test_document_citations_are_built_from_retrieved_metadata(monkeypatch):
@@ -296,7 +296,7 @@ def test_useless_document_response_is_rejected(monkeypatch):
 
     result = chat_service._docs("What is in this document?", "en", [])
 
-    assert result.text.startswith("I cannot find this information in the available documents.")
+    assert result.text.startswith("I cannot find this information in the available Quality Metrics (QM) documents.")
     assert "guide.pdf - page 1" in result.text
 
 

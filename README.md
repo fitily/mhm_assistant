@@ -1,7 +1,7 @@
 # iA'mbovo — assistant IA de MHM Ambovo
 
 L'assistant répond aux questions **statistiques** (patients, consultations, sorties, diagnostics)
-et aux questions de santé fondées sur les documents chargés, sans exposer les données patients.
+et aux questions fondées sur les documents Quality Metrics (QM) (seul corpus actuellement indexé ; pas de documentation médicale générale), sans exposer les données patients.
 
 ```
 Question + historique → réécriture → règles déterministes → SQL validé | documents | chat → réponse + audit

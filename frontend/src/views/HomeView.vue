@@ -37,8 +37,8 @@ const shortcuts = [
   },
   {
     title: 'Want to search any documents?',
-    text: 'Find any information about MHM in the documents and provide the corresponding sources',
-    question: 'What are the symptoms of HIV?',
+    text: 'Find information in the MHM Quality Metrics (QM) documents and get the corresponding sources',
+    question: 'What is a pediatric service?',
     roles: ['doctor'],
     icon: 'doc',
   },

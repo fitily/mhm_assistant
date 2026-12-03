@@ -104,7 +104,7 @@ def test_capabilities_follow_the_role():
     admin = chat_service.answer("What can you do?", role="admin").text
     doctor = chat_service.answer("What can you do?", role="doctor").text
 
-    assert "loaded documents" in admin and "loaded documents" in doctor  # le RAG est annoncé aux deux rôles
+    assert "Quality Metrics (QM)" in admin and "Quality Metrics (QM)" in doctor  # le RAG est annoncé aux deux rôles
     assert "numerical questions" in admin and "numerical questions" not in doctor  # le SQL, à l'administrateur seul
 
 

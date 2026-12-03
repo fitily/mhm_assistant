@@ -20,7 +20,7 @@ const SUGGESTIONS = {
   ],
   [ROLE_DOCTOR]: [
     'Who are you?',
-    'What are the symptoms of HIV?',
+    'What is a pediatric service?',
   ],
 }
 

@@ -116,11 +116,11 @@ NO_DATA_TEXT = {
 }
 ACCESS_REPLY = {
     "fr": ("Je peux répondre aux questions chiffrées sur les patients, consultations, sorties et diagnostics. "
-           "Pour la santé, je m'appuie sur les documents chargés."),
+           "Pour les questions de qualité, je m'appuie sur les documents Quality Metrics (QM)."),
     "en": ("I can answer numerical questions about patients, consultations, discharges, and diagnoses. "
-           "For health questions, I use the loaded documents."),
+           "For quality questions, I use the Quality Metrics (QM) documents."),
     "mg": ("Afaka mamaly fanontaniana momba ny isan'ny marary, ny fizahana, ny fivoahana ary ny aretina aho. "
-           "Ho an'ny fanontaniana ara-pahasalamana dia mampiasa ireo antontan-taratasy nampidirina aho."),
+           "Ho an'ny fanontaniana momba ny kalitao dia mampiasa ireo antontan-taratasy Quality Metrics (QM) aho."),
 }
 LANGUAGE_NAMES = {"en": "English", "fr": "French", "mg": "Malagasy"}
 
@@ -298,9 +298,15 @@ def guard_general(answer: str, question: str, history=None) -> str:
         debug_trace("CHAT rejet", reason="garde-fou médical sans source",
                     question=question, answer=answer)
         return {
-            "fr": "Je peux rechercher cette information dans les documents chargés.",
-            "mg": "Afaka mikaroka izany ao amin'ireo antontan-taratasy nampidirina aho.",
-            "en": "I can look for this information in the loaded documents.",
+            "fr": ("Ma base documentaire ne contient que les documents Quality Metrics (QM) : je n'ai pas de "
+                   "documentation médicale générale et je ne donne pas de conseil médical. Je peux chercher "
+                   "dans les documents QM si votre question les concerne."),
+            "mg": ("Ny antontan-taratasy Quality Metrics (QM) ihany no ao amin'ny tahirin-kevitro: tsy manana "
+                   "antontan-taratasy ara-pitsaboana ankapobeny aho ary tsy manome torohevitra ara-pitsaboana. "
+                   "Afaka mikaroka ao amin'ny antontan-taratasy QM aho raha mifandray aminy ny fanontanianao."),
+            "en": ("My document base contains only the Quality Metrics (QM) documents: I have no general medical "
+                   "documentation and I do not give medical advice. I can search the QM documents if your "
+                   "question is about them."),
         }[lang]
     context = question + " " + " ".join(
         f"{q} {a}" for q, a in (history or [])[-10:])

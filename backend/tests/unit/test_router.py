@@ -92,13 +92,13 @@ def test_no_legacy_mode_exists_in_application_code():
 
 
 def test_chat_refuses_medical_content_without_documents():
-    assert "documents chargés" in router.guard_general(
+    assert "Quality Metrics (QM)" in router.guard_general(
         "Le VIH se transmet ainsi.", "Explique le VIH.")
     assert router.guard_general("Je peux vous aider.", "Bonjour") == "Je peux vous aider."
 
 
 def test_chat_allows_capability_reply_about_medical_documents():
-    answer = "Yes, I can answer questions about HIV using the loaded documents."
+    answer = "Yes, I can answer questions about the Quality Metrics (QM) documents."
 
     assert router.guard_general(
         answer, "Can I ask questions about HIV?") == answer
@@ -108,11 +108,11 @@ def test_chat_never_claims_to_lack_data_access():
     result = router.guard_general(
         "I won't have access to real-time or personal data.", "Can I ask about HIV?")
 
-    assert "loaded documents" in result
+    assert "Quality Metrics (QM)" in result
 
 
 def test_conversation_summary_can_report_topics_from_history():
-    summary = "We discussed HIV symptoms and how to search the loaded documents."
+    summary = "We discussed HIV symptoms and how to search the QM documents."
 
     assert router.guard_general(
         summary, "résume notre conversation",

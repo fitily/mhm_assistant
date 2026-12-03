@@ -6,9 +6,12 @@ DOCS_LANGUAGE_FALLBACK = ("Tsy afaka namorona valiny mazava amin'ny teny malagas
 # Introduit le texte malagasy repris tel quel du document.
 DOCS_MALAGASY_LEAD = "Araka ny antontan-taratasy Quality Metrics (QM):"
 NO_DOC = {
-    "fr": "Je ne trouve pas cette information dans les documents disponibles.",
-    "en": "I cannot find this information in the available documents.",
-    "mg": "Tsy hitako ao amin'ireo antontan-taratasy misy izany.",
+    "fr": ("Je ne trouve pas cette information dans les documents Quality Metrics (QM) disponibles. "
+           "Ma base documentaire ne contient que ces documents."),
+    "en": ("I cannot find this information in the available Quality Metrics (QM) documents. "
+           "My document base contains only these documents."),
+    "mg": ("Tsy hitako ao amin'ireo antontan-taratasy Quality Metrics (QM) misy izany. "
+           "Ireo antontan-taratasy ireo ihany no ao amin'ny tahirin-kevitro."),
 }
 DOCS_DOWN = {
     "fr": "La base documentaire n'est pas disponible pour le moment.",
@@ -65,33 +68,33 @@ RESULTS_CALCULATED = {
 MODE_FORBIDDEN = {
     "SQL": {
         "fr": ("Les statistiques ne sont pas disponibles pour votre profil (médecin). "
-               "Je peux répondre à vos questions de Quality Metrics (QM) à partir des documents chargés. "
+               "Je peux répondre à vos questions de Quality Metrics (QM) à partir des documents QM. "
                "Pour obtenir des chiffres, contactez un administrateur."),
         "en": ("Statistics are not available for your profile (doctor). "
-               "I can answer your questions about Quality Metrics (QM) using the loaded documents. "
+               "I can answer your questions about Quality Metrics (QM) using the QM documents. "
                "To get figures, please contact an administrator."),
         "mg": ("Raha te hahafantatra mikasika ny antontan'isa ianao dia mifandraisa. "
                "amin'ny mpitantana. Afaka mamaly fanontaniana mikasika"
                "ny Quality Metrics (QM) kosa anefa aho."),
     },
     "DOCS": {
-        "fr": ("Les questions de santé fondées sur les documents ne sont pas disponibles pour "
+        "fr": ("Les questions sur les documents Quality Metrics (QM) ne sont pas disponibles pour "
                "votre profil (administrateur). Je peux répondre aux questions statistiques sur "
                "les patients, consultations, sorties et diagnostics."),
-        "en": ("Document-based health questions are not available for your profile "
+        "en": ("Questions about the Quality Metrics (QM) documents are not available for your profile "
                "(administrator). I can answer statistical questions about patients, "
                "consultations, discharges and diagnoses."),
         "mg": ("Tsy azo ampiasaina amin'ny mombamomba anao (mpitantana) ny fanontaniana "
-               "ara-pahasalamana mifototra amin'ny antontan-taratasy. Afaka mamaly fanontaniana "
+               "momba ny antontan-taratasy Quality Metrics (QM). Afaka mamaly fanontaniana "
                "momba ny antontan'isa ny marary, ny fizahana, ny fivoahana ary ny aretina aho."),
     },
 }
 MODE_FORBIDDEN["DASHBOARD"] = {
     "fr": ("Les tableaux de bord ne sont pas disponibles pour votre profil (médecin). "
-           "Je peux répondre à vos questions concernant Quality Metrics (QM) à partir des documents chargés. "
+           "Je peux répondre à vos questions concernant Quality Metrics (QM) à partir des documents QM. "
            "Pour consulter un tableau de bord, contactez un administrateur."),
     "en": ("Dashboards are not available for your profile (doctor). "
-           "I can answer your questions about Quality Metrics (QM) using the loaded documents. "
+           "I can answer your questions about Quality Metrics (QM) using the QM documents. "
            "To view a dashboard, please contact an administrator."),
     "mg": ("Mifandraisa amin'ny mpitantana (administrateurs) raha te hahafantatra "
            "mikasika ny dashboard ianao."

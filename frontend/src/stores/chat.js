@@ -99,7 +99,7 @@ export const useChatStore = defineStore('chat', {
       suggestions: [
         'How many patients are there at MHM ?',
         'Give me the number of visits at MHM in June 2026',
-        'What are the symptoms of HIV?',
+        'What is a pediatric service?',
       ],
     }
   },

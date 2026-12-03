@@ -1,5 +1,5 @@
 Rewrite the current question as one concise English search query for retrieving passages from
-English-language medical documents. Preserve the subject and intent; do not add information or answer it.
+English-language Quality Metrics (QM) documents of a hospital (neonatal and pediatric care). Preserve the subject and intent; do not add information or answer it.
 Useful conversation history:
 {history}
 Standalone question:
