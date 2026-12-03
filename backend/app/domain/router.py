@@ -87,7 +87,10 @@ _EN_WORDS = {"who", "are", "you", "what", "is", "how", "many", "the", "your", "c
 _MG_WORDS = {"aho", "ahó", "ianao", "izy", "izahay", "isika", "ianareo", "iza", "inona",
              "aiza", "ahoana", "oviana", "firy", "ve", "tsy", "eny", "ary", "sy", "ny",
              "dia", "amin", "momba", "mba", "azafady", "misaotra", "salama", "aretina",
-             "soritr'aretina", "afaka", "manana", "atao", "fa", "no", "izany"}
+             "soritr'aretina", "afaka", "manana", "atao", "fa", "no", "izany",
+             # mots-outils fréquents dans un texte malagasy (hors mots ambigus comme « an » ou « ho »)
+             "ireo", "ireto", "izay", "rehefa", "raha", "satria", "noho", "tokony", "ilay", "azy", "aza",
+             "ao", "eto", "koa", "indrindra", "amin'ny", "an'ny"}
 EMERGENCY = re.compile(
     r"\b(chest pain|cannot breathe|difficulty breathing|severe bleeding|unconscious|"
     r"suicide|seizure|anaphylaxis|choking|stroke|urgence médicale|douleur thoracique|"
@@ -135,7 +138,8 @@ def detect_lang(text: str) -> str:
     low = unicodedata.normalize("NFKC", text).casefold()
     words = set(re.findall(r"[a-zàâçéèêëîïôûùüÿœ']+", low))
     scores = {
-        "fr": len(words & _FR_WORDS) + 2 * bool(re.search(r"[àâçéèêëîïôûùüÿœ]", low)),
+        # Le malagasy porte aussi des accents (ô, è, ê…) : ils ne comptent pour le français que sans mot malagasy.
+        "fr": len(words & _FR_WORDS) + 2 * bool(re.search(r"[àâçéèêëîïôûùüÿœ]", low) and not words & _MG_WORDS),
         "en": len(words & _EN_WORDS),
         "mg": len(words & _MG_WORDS),
     }

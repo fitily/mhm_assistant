@@ -78,3 +78,12 @@ Le document de référence (Quality Metrics MHM) est en anglais avec des paragra
 - **Routage** (`domain/router.py`) : une question sous forme interrogative (« ? » ou mot interrogatif en français,
   anglais, malagasy) qui n'est pas statistique va vers les documents, même sans mot-clé médical connu. Un chiffre
   n'impose plus les statistiques à une question documentaire (« les 5 étapes de l'hygiène des mains ? »).
+
+## Garde de langue et malagasy (étape 3.4c)
+
+- `detect_lang` reconnaît mieux le malagasy : mots-outils ajoutés (ireo, izay, rehefa, tokony…), et les accents du
+  malagasy (ô, è…) ne comptent plus pour le français quand un mot malagasy est présent.
+- Une réponse documentaire en malagasy n'est **jamais traduite automatiquement** (llama3.2 traduit mal le malagasy).
+  Si la réponse générée n'est pas en malagasy, l'utilisateur reçoit un message court puis les extraits du document
+  (`DOCS_LANGUAGE_FALLBACK`, `services/answer_messages.py`) avec leurs sources, au lieu d'un message d'erreur du modèle.
+- Pour le français et l'anglais, le comportement est inchangé (traduction puis rejet si la langue reste incorrecte).

@@ -15,7 +15,7 @@ from app.domain.formatting import format_history
 from app.domain.models import AnswerResult
 from app.domain.retrieval.documents import get_doc_context
 from app.infrastructure.llm import ollama
-from app.services.answer_messages import DOCS_DOWN, LLM_DOWN, LLM_TIMEOUT, NO_DOC
+from app.services.answer_messages import DOCS_DOWN, DOCS_LANGUAGE_FALLBACK, LLM_DOWN, LLM_TIMEOUT, NO_DOC
 from app.services.answer_language import _is_language_prefix
 from app.services.document_guards import (
     _guard_research_claims,
@@ -154,7 +154,8 @@ def _docs(
             result_tokens=ollama.estimate_tokens(detected_lang),
             token_count_source="estimated",
         )
-        if clean_reply and detected_lang != lang:
+        # Le malagasy n'est jamais traduit automatiquement (llama3.2 le traduit mal) : voir le repli plus bas.
+        if clean_reply and detected_lang != lang and lang != "mg":
             debug_trace(
                 "DOCS langue",
                 reason="traduction nécessaire",
@@ -196,6 +197,9 @@ def _docs(
             requested=lang,
             answer=clean_reply,
         )
+        if lang == "mg":
+            # Repli : les extraits du document (déjà en malagasy quand la question les concerne) plutôt qu'une traduction
+            return _doc_error(DOCS_LANGUAGE_FALLBACK, context, stage="response_language")
         return _doc_error(LLM_DOWN[lang], context, stage="response_language")
     if not router.has_useful_content(clean_reply):
         debug_trace("DOCS rejet", reason="filtre de réponse inutile", answer=clean_reply)

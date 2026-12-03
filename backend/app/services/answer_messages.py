@@ -1,5 +1,8 @@
 """Localized fallback messages used by chat answer generators."""
 
+# Réponse générée dans une autre langue que le malagasy demandé : on montre les extraits plutôt que de la traduire.
+DOCS_LANGUAGE_FALLBACK = ("Tsy afaka namorona valiny mazava amin'ny teny malagasy aho amin'izao fotoana izao. "
+                          "Ireto ny ampahany mifandraika amin'izany ao amin'ny antontan-taratasy:")
 NO_DOC = {
     "fr": "Je ne trouve pas cette information dans les documents disponibles.",
     "en": "I cannot find this information in the available documents.",

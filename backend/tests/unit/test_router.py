@@ -149,6 +149,12 @@ def test_language_is_detected_from_each_current_question():
     assert router.detect_lang("Bonjour") == "fr"
     assert router.detect_lang("Le VIH") == "fr"
     assert router.detect_lang("Iza ianao?") == "mg"
+    # malagasy accentué, ou dont le seul mot repéré est « any » (aussi un mot anglais)
+    assert router.detect_lang("Aza mahandro sakafo iray efitra amin’ny zanakao. Tena ratsy indrô.") == "mg"
+    assert router.detect_lang("Tokony hovonjena any amin'ny sampana ho an'ny zaza vao teraka ny zaza.") == "mg"
+    assert router.detect_lang("Rehefa teraka tsy tonga volana ny zaza, tokony hentitra ny hafanana.") == "mg"
+    assert router.detect_lang("The baby should be kept warm.") == "en"
+    assert router.detect_lang("Le bébé doit rester au chaud, à l'hôpital.") == "fr"
     assert router.detect_lang("Inona no atao hoe VIH?") == "mg"
     assert router.detect_lang("Ny VIH") == "mg"
     assert router.detect_lang("HIV") == "en"
