@@ -35,7 +35,7 @@ make test                       # tests unitaires et intégration documentaire l
 2. `make validate` : compare `config/data_dictionary.yaml` avec les vraies vues.
 3. `make chat` : tester dans le terminal (Ollama doit tourner).
 4. `make run` : lancer l'API sur http://localhost:8000 (documentation interactive : `/docs`).
-5. `make ingest` : indexer les PDF placés dans `data/documents/`.
+5. `make ingest` : indexer les PDF placés dans `data/documents/` avec LlamaIndex (table `data_documents_kb`) ; `make ingest-reset` repart de zéro.
 
 Les conversations gardent les 10 derniers échanges; `/clear` les efface dans le CLI
 et `POST /v1/clear` les efface pour une session API. Le seuil RAG se règle avec

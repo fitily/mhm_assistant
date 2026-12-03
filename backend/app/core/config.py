@@ -106,7 +106,7 @@ def get_settings() -> Settings:
         src_url=_url("SRC", "prod_mhm_ps", "chatbot_ro"),
         vec_url=_url("VEC", "medrag_kb", "rag_admin"),
         # Table UNIQUE de LlamaIndex pour tous les documents (il la préfixe par « data_ » : data_documents_kb)
-        rag_backend=os.getenv("RAG_BACKEND", "pgvector").strip().lower(),  # « pgvector » (ancien) ou « llamaindex »
+        rag_backend=os.getenv("RAG_BACKEND", "llamaindex").strip().lower(),  # « llamaindex » (défaut) ou « pgvector » (ancien, retiré à l'étape 7)
         rag_table=os.getenv("RAG_TABLE", "documents_kb"),
         rag_embed_dim=int(os.getenv("RAG_EMBED_DIM", "1024")),  # dimension de bge-m3
         app_url=_url("APP", "ambovo_app", "ambovo_app"),

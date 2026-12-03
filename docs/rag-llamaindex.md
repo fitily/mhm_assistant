@@ -48,9 +48,11 @@ Le chat, l'API et le frontend ne voient que cela.
 `page`, exclues du texte vectorisé) → `SentenceSplitter` (400 jetons, chevauchement 50) → embeddings Ollama bge-m3 →
 `PGVectorStore` (table unique `data_documents_kb`, voir `infrastructure/rag/store.py`).
 
-Tant que la bascule (3.5) n'est pas faite, l'ancien moteur reste le défaut. Pour indexer avec LlamaIndex :
+Depuis la bascule (3.5), LlamaIndex est le moteur par défaut. Pour indexer (`make ingest` / `make ingest-reset`) :
 
-    python scripts/ingest_documents.py data/documents --reset --llamaindex
+    python scripts/ingest_documents.py data/documents --reset
+
+`--legacy` indexe avec l'ancien moteur (table `documents_kb`), à n'utiliser qu'avec `RAG_BACKEND=pgvector`.
 
 Sans `--reset`, les PDF déjà indexés (même nom de fichier) sont ignorés.
 
@@ -60,8 +62,8 @@ Sans `--reset`, les PDF déjà indexés (même nom de fichier) sont ignorés.
 `as_retriever(similarity_top_k=k)`. Il respecte l'interface `DocumentRetriever` (liste de `{file_name, page, content,
 score}`) : le classement, les prompts et les garde-fous ne changent pas.
 
-Le moteur est choisi par `RAG_BACKEND` : `pgvector` (défaut, ancien moteur, table `documents_kb`) ou `llamaindex`
-(table `data_documents_kb`). Ce réglage disparaîtra à la bascule (étape 3.5 / nettoyage).
+Le moteur est choisi par `RAG_BACKEND` : `llamaindex` (défaut, table `data_documents_kb`) ou `pgvector` (ancien moteur,
+table `documents_kb`, conservé comme repli jusqu'à l'étape 7, où ce réglage disparaîtra).
 
 Vérifier que les scores sont sur la même échelle que `MIN_SCORE` :
 

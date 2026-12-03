@@ -50,8 +50,13 @@ def fresh(monkeypatch):
     get_retriever.cache_clear()
 
 
-def test_backend_defaults_to_the_legacy_retriever(fresh):
+def test_backend_defaults_to_llamaindex(fresh):
     fresh.delenv("RAG_BACKEND", raising=False)
+    assert isinstance(get_retriever(), lr.LlamaIndexRetriever)
+
+
+def test_legacy_retriever_stays_available_with_pgvector(fresh):
+    fresh.setenv("RAG_BACKEND", "pgvector")
     assert isinstance(get_retriever(), PgVectorRetriever)
 
 

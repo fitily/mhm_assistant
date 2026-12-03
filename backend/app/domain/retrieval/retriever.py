@@ -23,9 +23,9 @@ class DocumentRetriever(Protocol):
 
 @lru_cache(maxsize=1)
 def get_retriever() -> DocumentRetriever:
-    """RAG_BACKEND=llamaindex : LlamaIndex (table data_documents_kb) ; sinon l'ancien moteur (table documents_kb)."""
-    if get_settings().rag_backend == "llamaindex":
-        from app.infrastructure.rag.llamaindex_retriever import LlamaIndexRetriever
-        return LlamaIndexRetriever()
-    from app.infrastructure.rag.pgvector_retriever import PgVectorRetriever
-    return PgVectorRetriever()
+    """LlamaIndex par défaut (table data_documents_kb) ; RAG_BACKEND=pgvector réactive l'ancien moteur (table documents_kb)."""
+    if get_settings().rag_backend == "pgvector":
+        from app.infrastructure.rag.pgvector_retriever import PgVectorRetriever
+        return PgVectorRetriever()
+    from app.infrastructure.rag.llamaindex_retriever import LlamaIndexRetriever
+    return LlamaIndexRetriever()
