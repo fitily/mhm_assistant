@@ -94,6 +94,12 @@ Mesure du 3 décembre 2026 sur le manuel QC : bonnes pages au rang 1 avec des sc
 0,62) ; questions hors document sous 0,31. `MIN_SCORE` passe de 0,55 à **0,45** (marge des deux côtés). À revalider
 avec `scripts/eval_retrieval.py` quand le jeu de questions s'étoffe.
 
+Second essai (questions médicales absentes du manuel) : « traitement du paludisme chez l'adulte » obtient 0,507 alors
+que le manuel n'en parle pas, soit plus qu'un seuil à 0,45. Deux seuils : **`MIN_BEST_SCORE` = 0,55** (le meilleur
+passage doit l'atteindre, sinon « absent du document ») et **`MIN_SCORE` = 0,45** (passages suivants gardés). Une
+question dont le sujet existe pour une autre population (paracétamol : nouveau-nés, pas adultes) est gérée par le
+prompt, qui interdit de transposer.
+
 
 Les questions de référence sont dans `backend/tests/gold/rag_retrieval.yaml` (pages attendues ; `pages: []` pour une
 question hors document). Chaque question réellement posée qui pose problème s'y ajoute, en vérifiant la page dans le PDF.

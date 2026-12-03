@@ -22,7 +22,7 @@ def legacy_backend(monkeypatch):
 
 
 def test_below_threshold_returns_no_context(monkeypatch):
-    settings = SimpleNamespace(top_k=4, min_score=0.55, max_context_chars=1000)
+    settings = SimpleNamespace(top_k=4, min_score=0.55, min_best_score=0.55, max_context_chars=1000)
     monkeypatch.setattr(documents, "get_settings", lambda: settings)
     monkeypatch.setattr(documents.ollama, "embed", lambda texts, **kwargs: [[0.0]])
     monkeypatch.setattr(pgvector_retriever.vectors, "similar", lambda vector, k: [
@@ -32,7 +32,7 @@ def test_below_threshold_returns_no_context(monkeypatch):
 
 
 def test_non_english_query_is_searched_as_written_without_translation(monkeypatch):
-    settings = SimpleNamespace(top_k=4, min_score=0.55, max_context_chars=1000)
+    settings = SimpleNamespace(top_k=4, min_score=0.55, min_best_score=0.55, max_context_chars=1000)
     monkeypatch.setattr(documents, "get_settings", lambda: settings)
 
     def no_translation(*args, **kwargs):
@@ -53,7 +53,7 @@ def test_non_english_query_is_searched_as_written_without_translation(monkeypatc
 
 
 def test_translation_is_only_a_fallback_when_nothing_passes_the_threshold(monkeypatch):
-    settings = SimpleNamespace(top_k=4, min_score=0.55, max_context_chars=1000)
+    settings = SimpleNamespace(top_k=4, min_score=0.55, min_best_score=0.55, max_context_chars=1000)
     monkeypatch.setattr(documents, "get_settings", lambda: settings)
     monkeypatch.setattr(documents.ollama, "complete", lambda *args, **kwargs: "What is HIV?")
     embedded = []
@@ -113,7 +113,7 @@ def test_document_citations_are_built_from_retrieved_metadata(monkeypatch):
 
 
 def test_context_keeps_three_relevant_excerpts_of_at_most_600_characters(monkeypatch):
-    settings = SimpleNamespace(top_k=5, min_score=0.55, max_context_chars=7000)
+    settings = SimpleNamespace(top_k=5, min_score=0.55, min_best_score=0.55, max_context_chars=7000)
     monkeypatch.setattr(documents, "get_settings", lambda: settings)
     monkeypatch.setattr(documents.ollama, "embed", lambda texts, **kwargs: [[0.0]])
     relevant = "Background. " * 40 + "HIV stands for Human Immunodeficiency Virus. " + "Unrelated. " * 60
@@ -177,7 +177,7 @@ def test_research_reranking_promotes_results_tables_and_conclusion():
 
 
 def test_legacy_research_chunks_are_tagged_in_the_retrieved_context(monkeypatch):
-    settings = SimpleNamespace(top_k=4, min_score=0.55, max_context_chars=7000)
+    settings = SimpleNamespace(top_k=4, min_score=0.55, min_best_score=0.55, max_context_chars=7000)
     monkeypatch.setattr(documents, "get_settings", lambda: settings)
     monkeypatch.setattr(documents.ollama, "embed", lambda texts, **kwargs: [[0.0]])
     monkeypatch.setattr(pgvector_retriever.vectors, "similar", lambda vector, k: [
@@ -221,7 +221,7 @@ def test_legacy_research_retrieval_excludes_background_references_and_other_stud
 
 
 def test_research_retrieval_recovers_attitude_table_below_global_threshold(monkeypatch):
-    settings = SimpleNamespace(top_k=4, min_score=0.55, max_context_chars=7000)
+    settings = SimpleNamespace(top_k=4, min_score=0.55, min_best_score=0.55, max_context_chars=7000)
     monkeypatch.setattr(documents, "get_settings", lambda: settings)
     monkeypatch.setattr(documents.ollama, "embed", lambda texts, **kwargs: [[0.0]])
     monkeypatch.setattr(pgvector_retriever.vectors, "similar", lambda vector, k: [
@@ -253,7 +253,7 @@ def test_research_retrieval_recovers_attitude_table_below_global_threshold(monke
 
 
 def test_research_search_expands_to_retrieve_attitude_table(monkeypatch):
-    settings = SimpleNamespace(top_k=4, min_score=0.55, max_context_chars=7000)
+    settings = SimpleNamespace(top_k=4, min_score=0.55, min_best_score=0.55, max_context_chars=7000)
     monkeypatch.setattr(documents, "get_settings", lambda: settings)
     embeddings = []
 
@@ -301,7 +301,7 @@ def test_useless_document_response_is_rejected(monkeypatch):
 
 
 def test_get_doc_context_uses_the_retriever_interface(monkeypatch):
-    settings = SimpleNamespace(top_k=4, min_score=0.55, max_context_chars=1000)
+    settings = SimpleNamespace(top_k=4, min_score=0.55, min_best_score=0.55, max_context_chars=1000)
     monkeypatch.setattr(documents, "get_settings", lambda: settings)
     calls = []
 
@@ -317,3 +317,31 @@ def test_get_doc_context_uses_the_retriever_interface(monkeypatch):
     assert calls == [("What is MHM?", 32)]
     assert "MHM guideline text" in context
     assert sources == [(0.9, "mhm.pdf - page 4")]
+
+
+def _two_threshold_settings():
+    return SimpleNamespace(top_k=4, min_score=0.45, min_best_score=0.55, max_context_chars=1000)
+
+
+def test_no_context_when_the_best_passage_is_below_the_best_threshold(monkeypatch):
+    monkeypatch.setattr(documents, "get_settings", _two_threshold_settings)
+    monkeypatch.setattr(documents.ollama, "embed", lambda texts, **kwargs: [[0.0]])
+    monkeypatch.setattr(pgvector_retriever.vectors, "similar", lambda vector, k: [
+        {"score": 0.507, "file_name": "qc.pdf", "page": 107, "content": "aminoglycosides therapy"},
+        {"score": 0.48, "file_name": "qc.pdf", "page": 19, "content": "gestational age"}])
+
+    assert documents.get_doc_context("What is the treatment of malaria in adults?") == ("", [])
+
+
+def test_passages_down_to_min_score_are_kept_once_the_best_one_passes(monkeypatch):
+    monkeypatch.setattr(documents, "get_settings", _two_threshold_settings)
+    monkeypatch.setattr(documents.ollama, "embed", lambda texts, **kwargs: [[0.0]])
+    monkeypatch.setattr(pgvector_retriever.vectors, "similar", lambda vector, k: [
+        {"score": 0.62, "file_name": "qc.pdf", "page": 1, "content": "Pediatric service overview"},
+        {"score": 0.50, "file_name": "qc.pdf", "page": 10, "content": "Healthy food after breastfeeding"},
+        {"score": 0.40, "file_name": "qc.pdf", "page": 99, "content": "Unrelated passage"}])
+
+    context, sources = documents.get_doc_context("What is a pediatric service?")
+
+    assert [label for _, label in sources] == ["qc.pdf - page 1", "qc.pdf - page 10"]
+    assert "Unrelated passage" not in context

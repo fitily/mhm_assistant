@@ -26,6 +26,10 @@ def test_docs_prompt_demands_fidelity_and_malagasy_excerpts():
     assert "reuse its sentences and terms" in prompt
 
 
+def test_docs_prompt_refuses_to_transpose_between_patient_groups():
+    assert "never transpose it" in _prompt()
+
+
 def test_docs_prompt_is_not_specific_to_scientific_studies():
     prompt = _prompt("English").lower()
 

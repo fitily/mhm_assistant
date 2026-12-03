@@ -47,7 +47,9 @@ def test_summary_gives_a_threshold_between_negatives_and_found_pages():
 
     assert (summary.positives, summary.found, summary.hit_at_top, summary.negatives) == (3, 2, 1, 1)
     assert (summary.highest_negative, summary.lowest_expected) == (0.40, 0.50)
-    assert summary.suggested == 0.45
+    # MIN_BEST_SCORE : au-dessus du meilleur score hors document, sous le meilleur passage de chaque question retrouvée
+    assert (summary.threshold_low, summary.threshold_high) == (0.40, 0.58)
+    assert summary.suggested == 0.49
 
 
 def test_summary_has_no_suggestion_when_scores_overlap():

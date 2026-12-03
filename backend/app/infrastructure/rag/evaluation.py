@@ -68,8 +68,8 @@ class Summary:
     negatives: int
     highest_negative: float | None  # meilleur score d'une question hors document
     lowest_expected: float | None  # plus faible meilleur score d'un passage attendu retrouvé
-    threshold_low: float | None  # le seuil doit être au-dessus (rejette les questions hors document)
-    threshold_high: float | None  # ...et au plus à (garde tous les passages attendus retrouvés)
+    threshold_low: float | None  # MIN_BEST_SCORE doit être au-dessus (rejette les questions hors document)
+    threshold_high: float | None  # ...et au plus à (le meilleur passage de chaque question retrouvée doit passer)
 
     @property
     def suggested(self) -> float | None:
@@ -81,7 +81,8 @@ class Summary:
 def summarize(outcomes: list[Outcome]) -> Summary:
     positives = [o for o in outcomes if not o.case.negative]
     negatives = [o for o in outcomes if o.case.negative]
-    expected_scores = [o.expected_score for o in positives if o.expected_score is not None]
+    found = [o for o in positives if o.expected_score is not None]
+    expected_scores = [o.expected_score for o in found]
     highest_negative = max((o.top_score for o in negatives), default=None)
     lowest_expected = min(expected_scores, default=None)
     return Summary(
@@ -92,5 +93,5 @@ def summarize(outcomes: list[Outcome]) -> Summary:
         highest_negative=highest_negative,
         lowest_expected=lowest_expected,
         threshold_low=highest_negative,
-        threshold_high=lowest_expected,
+        threshold_high=min((o.top_score for o in found), default=None),
     )

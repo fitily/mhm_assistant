@@ -15,7 +15,8 @@
 - {question: "Quelle est la capitale de la France ?", lang: fr, pages: []}
 - {question: "Inona ny renivohitr'i Frantsa?", lang: mg, pages: []}
 
-# Hors document mais médicales (plus proches du sujet, donc plus difficiles à rejeter) : à retirer de cette liste si le
-# manuel QC traite en réalité ces sujets.
+# Hors document mais médicales (plus proches du sujet, donc plus difficiles à rejeter). Le manuel ne parle pas du
+# paludisme (vérifié dans la base). Il cite le paracétamol (pages 47, 50, 93) mais pour les nouveau-nés : une question
+# sur l'adulte relève du prompt, pas du seuil.
 - {question: "What is the treatment of malaria in adults?", lang: en, pages: []}
-- {question: "Quelle est la dose de paracétamol pour un adulte ?", lang: fr, pages: []}
+- {question: "Comment traiter le paludisme chez l'adulte ?", lang: fr, pages: []}

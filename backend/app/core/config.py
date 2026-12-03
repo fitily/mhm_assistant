@@ -44,6 +44,7 @@ class Settings:
     num_ctx: int
     top_k: int
     min_score: float
+    min_best_score: float
     max_sql_rows: int
     max_result_chars: int
     sql_max_attempts: int
@@ -91,6 +92,7 @@ def get_settings() -> Settings:
         num_ctx=int(os.getenv("NUM_CTX", "4096")),
         top_k=int(os.getenv("TOP_K", "4")),
         min_score=float(os.getenv("MIN_SCORE", "0.45")),
+        min_best_score=float(os.getenv("MIN_BEST_SCORE", "0.55")),
         max_sql_rows=50,
         max_result_chars=2500,
         sql_max_attempts=2,

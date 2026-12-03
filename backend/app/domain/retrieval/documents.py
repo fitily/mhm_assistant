@@ -59,7 +59,7 @@ def get_doc_context(
         prompt_tokens=ollama.estimate_tokens(query),
         result_tokens=len(retrieved),
     )
-    if language != "en" and not any(hit["score"] >= settings.min_score for hit in retrieved):
+    if language != "en" and not any(hit["score"] >= settings.min_best_score for hit in retrieved):
         # Secours : rien d'assez proche avec la question telle quelle. On réessaie avec sa version anglaise.
         translated = _english_query(question, history, language)
         if translated and translated.casefold() != question.casefold():
@@ -89,7 +89,10 @@ def get_doc_context(
             "rejection": None if hit["score"] >= settings.min_score else "seuil de similarité",
         } for hit in retrieved],
     )
-    accepted = [hit for hit in retrieved if hit["score"] >= settings.min_score]
+    # Deux seuils : le meilleur passage doit atteindre min_best_score (sinon la question n'est pas dans le document),
+    # puis les passages suivants sont gardés jusqu'à min_score.
+    best_score = max((hit["score"] for hit in retrieved), default=0.0)
+    accepted = [hit for hit in retrieved if hit["score"] >= settings.min_score] if best_score >= settings.min_best_score else []
     primary_file = retrieved[0]["file_name"] if retrieved else None
     primary_research = any(
         hit["file_name"] == primary_file
@@ -147,7 +150,8 @@ def get_doc_context(
         } for hit in hits],
     )
     if not hits:
-        debug_trace("RAG rejet", reason="seuil de similarité", threshold=settings.min_score)
+        debug_trace("RAG rejet", reason="seuil de similarité", threshold=settings.min_score,
+                    best_threshold=settings.min_best_score, best_score=best_score)
         return "", []
 
     parts, sources, seen = [], [], set()
