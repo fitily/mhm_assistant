@@ -63,14 +63,14 @@ RESULTS_CALCULATED = {
 MODE_FORBIDDEN = {
     "SQL": {
         "fr": ("Les statistiques ne sont pas disponibles pour votre profil (médecin). "
-               "Je peux répondre à vos questions de santé à partir des documents chargés. "
+               "Je peux répondre à vos questions de Quality Metrics (QM) à partir des documents chargés. "
                "Pour obtenir des chiffres, contactez un administrateur."),
         "en": ("Statistics are not available for your profile (doctor). "
-               "I can answer your health questions using the loaded documents. "
+               "I can answer your questions about Quality Metrics (QM) using the loaded documents. "
                "To get figures, please contact an administrator."),
-        "mg": ("Tsy azo ampiasaina amin'ny mombamomba anao (dokotera) ny antontan'isa. "
-               "Afaka mamaly ny fanontaniana ara-pahasalamana avy amin'ireo antontan-taratasy "
-               "nampidirina aho. Raha mila tarehimarika ianao, mifandraisa amin'ny mpitantana."),
+        "mg": ("Raha te hahafantatra mikasika ny antontan'isa ianao dia mifandraisa. "
+               "amin'ny mpitantana. Afaka mamaly fanontaniana mikasika"
+               "ny Quality Metrics (QM) kosa anefa aho."),
     },
     "DOCS": {
         "fr": ("Les questions de santé fondées sur les documents ne sont pas disponibles pour "
@@ -86,17 +86,17 @@ MODE_FORBIDDEN = {
 }
 MODE_FORBIDDEN["DASHBOARD"] = {
     "fr": ("Les tableaux de bord ne sont pas disponibles pour votre profil (médecin). "
-           "Je peux répondre à vos questions de santé à partir des documents chargés. "
+           "Je peux répondre à vos questions concernant Quality Metrics (QM) à partir des documents chargés. "
            "Pour consulter un tableau de bord, contactez un administrateur."),
     "en": ("Dashboards are not available for your profile (doctor). "
-           "I can answer your health questions using the loaded documents. "
+           "I can answer your questions about Quality Metrics (QM) using the loaded documents. "
            "To view a dashboard, please contact an administrator."),
-    "mg": ("Tsy azo ampiasaina amin'ny mombamomba anao (dokotera) ny dashboard. "
-           "Afaka mamaly ny fanontaniana ara-pahasalamana avy amin'ireo antontan-taratasy "
-           "nampidirina aho. Raha mila mijery dashboard ianao, mifandraisa amin'ny mpitantana."),
+    "mg": ("Mifandraisa amin'ny mpitantana (administrateurs) raha te hahafantatra "
+           "mikasika ny dashboard ianao."
+           "Afaka mamaly ny fanontanianao mikasika ny Quality Metrics (QM) kosa anefa aho."),
 }
 ACCESS_DENIED = {
     "fr": "Accès refusé pour votre profil.",
     "en": "Access denied for your profile.",
-    "mg": "Tsy azonao ampiasaina izany amin'ny mombamomba anao.",
+    "mg": "Miala tsiny indrindra, tsy manana fahafahana (accès) amin'ny io ianao.",
 }
