@@ -22,6 +22,7 @@ _FOLLOWUP = re.compile(
 _FRAGMENT = re.compile(
     r"^\W*(?:les?|la|des|ceux?|celles?|cette|celui|celle|same|those|them|it|that|"
     r"oui|yes|femmes?|women|hommes?|men|garçons?|boys?|filles?|girls?)\b", re.I)
+MAX_FRAGMENT_WORDS = 5
 _CORRECTION_OR_EXPLANATION = re.compile(
     r"\b(?:que veut dire|que signifie|qu'est-ce que ça veut dire|what does .+ mean|"
     r"pourquoi|why|non[, ]+j['’]ai demandé|that is not what i asked)\b", re.I)
@@ -177,7 +178,9 @@ def is_summary_request(question: str) -> bool:
 
 def rewrite_followup(question: str, history=None) -> str:
     """Rend autonome un suivi probable avant le choix de source."""
-    if not history or not (_FOLLOWUP.search(question) or _FRAGMENT.search(question)):
+    # Un fragment (« les femmes ? ») est court : une phrase complète qui commence par un article n'est pas une suite.
+    fragment = _FRAGMENT.search(question) and len(re.findall(r"\w+", question)) <= MAX_FRAGMENT_WORDS
+    if not history or not (_FOLLOWUP.search(question) or fragment):
         return question
     prompt = prompts.render("rewrite", history=format_history(history), question=question)
     try:

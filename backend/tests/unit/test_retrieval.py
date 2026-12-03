@@ -345,3 +345,21 @@ def test_passages_down_to_min_score_are_kept_once_the_best_one_passes(monkeypatc
 
     assert [label for _, label in sources] == ["qc.pdf - page 1", "qc.pdf - page 10"]
     assert "Unrelated passage" not in context
+
+
+def test_malagasy_question_gets_the_malagasy_paragraphs_of_the_passages(monkeypatch):
+    settings = SimpleNamespace(top_k=4, min_score=0.45, min_best_score=0.55, max_context_chars=7000)
+    monkeypatch.setattr(documents, "get_settings", lambda: settings)
+    monkeypatch.setattr(documents.ollama, "embed", lambda texts, **kwargs: [[0.0]])
+    english = "Pediatric service overview for the whole hospital with no translation at all."
+    bilingual = ("Please always come back for all check-ups.\n(1. Miverena foana amin'ny fanaraha-maso rehetra "
+                 "satria tianay arahina ny fahasalaman'ny zanakao)")
+    monkeypatch.setattr(pgvector_retriever.vectors, "similar", lambda vector, k: [
+        {"score": 0.70, "file_name": "qc.pdf", "page": 1, "content": english},
+        {"score": 0.62, "file_name": "qc.pdf", "page": 84, "content": bilingual},
+        {"score": 0.60, "file_name": "qc.pdf", "page": 83, "content": bilingual.replace("1.", "2.")}])
+
+    context, sources = documents.get_doc_context("Inona no tokony hataon'ny ray aman-dreny?", language="mg")
+
+    assert "Miverena foana" in context and "Please always" not in context and "Pediatric service" not in context
+    assert [label for _, label in sources] == ["qc.pdf - page 83", "qc.pdf - page 84"]  # ordre du document

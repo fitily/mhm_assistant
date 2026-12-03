@@ -14,6 +14,7 @@ from app.domain.retrieval.ranking import (
     _relevant_excerpt,
     _section_info,
 )
+from app.domain.retrieval.malagasy import malagasy_blocks, malagasy_excerpt
 from app.domain.retrieval.retriever import get_retriever
 from app.infrastructure.llm import ollama
 
@@ -137,6 +138,13 @@ def get_doc_context(
         )
 
     hits, research_source = _rank_hits(accepted, 3)
+    malagasy_question = language == "mg"
+    if malagasy_question:
+        # Question en malagasy : on privilégie les passages qui contiennent le texte malagasy du manuel, dans l'ordre
+        # du document (les paragraphes anglais sans traduction restent le repli).
+        malagasy_hits = [hit for hit in accepted if malagasy_blocks(hit["content"])][:3]
+        if malagasy_hits:
+            hits = sorted(malagasy_hits, key=lambda hit: (hit["file_name"], hit["page"] or 0))
     debug_trace(
         "RAG reclassement",
         research_source=research_source,
@@ -161,6 +169,17 @@ def get_doc_context(
         label = f"{hit['file_name']} - page {page}"
         section, kind, table_id = _section_info(hit)
         content = hit["content"]
+        if malagasy_question and malagasy_blocks(content):
+            excerpt = malagasy_excerpt(content, query)
+            part = f"[{label}]\n{excerpt}"
+            if size + len(part) + 5 > settings.max_context_chars:
+                break
+            parts.append(part)
+            size += len(part) + 5
+            if label not in seen:
+                seen.add(label)
+                sources.append((float(hit["score"]), label))
+            continue
         if not _SECTION_MARKER.match(content):
             marker = f"[RAG section={section} type={kind}"
             if table_id:

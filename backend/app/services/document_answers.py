@@ -14,8 +14,9 @@ from app.domain import prompts, router
 from app.domain.formatting import format_history
 from app.domain.models import AnswerResult
 from app.domain.retrieval.documents import get_doc_context
+from app.domain.retrieval.malagasy import answer_from_context
 from app.infrastructure.llm import ollama
-from app.services.answer_messages import DOCS_DOWN, DOCS_LANGUAGE_FALLBACK, LLM_DOWN, LLM_TIMEOUT, NO_DOC
+from app.services.answer_messages import DOCS_DOWN, DOCS_LANGUAGE_FALLBACK, DOCS_MALAGASY_LEAD, LLM_DOWN, LLM_TIMEOUT, NO_DOC
 from app.services.answer_language import _is_language_prefix
 from app.services.document_guards import (
     _guard_research_claims,
@@ -87,6 +88,16 @@ def _docs(
     if not context:
         debug_trace("DOCS rejet", reason="aucun passage au-dessus du seuil")
         return AnswerResult(NO_DOC[lang], "DOCS")
+    if lang == "mg":
+        # llama3.2 n'écrit pas un malagasy fiable : on reprend le texte malagasy du document au lieu de le générer.
+        extract = answer_from_context(context)
+        if not extract:
+            debug_trace("DOCS rejet", reason="aucun passage malagasy : pas de génération en malagasy")
+            return _doc_error(DOCS_LANGUAGE_FALLBACK, context, stage="response_language")
+        text = f"{DOCS_MALAGASY_LEAD}\n\n{extract}"
+        if on_docs_token:
+            on_docs_token(text)
+        return AnswerResult(_doc_sources(text, sources, lang), "DOCS", sources=tuple(sources))
     prompt = prompts.render(
         "docs",
         history=format_history(history or []),

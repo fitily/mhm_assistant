@@ -108,3 +108,16 @@ question hors document). Chaque question réellement posée qui pose problème s
 
 Le script affiche, par question, le rang et le score du passage attendu, puis le hit@3 et la plage de `MIN_SCORE` qui
 garde les bons passages tout en rejetant les questions hors document (logique dans `infrastructure/rag/evaluation.py`).
+
+## Réponses en malagasy (texte du document, sans génération)
+
+Dans le manuel QC, chaque paragraphe anglais est suivi de sa version malagasy entre parenthèses. llama3.2 écrit un
+malagasy plausible mais inventé (constaté le 3 décembre 2026) : pour une question en **malagasy**, le chatbot ne génère
+donc plus de texte. `domain/retrieval/malagasy.py` extrait les paragraphes malagasy des passages retrouvés (mots coupés
+en fin de ligne recollés, dans l'ordre du document), et `document_answers._docs` les renvoie tels quels, avec une courte
+introduction (`DOCS_MALAGASY_LEAD`) et les sources. S'il n'existe aucun passage malagasy, l'utilisateur reçoit les
+extraits du document (`DOCS_LANGUAGE_FALLBACK`). Français et anglais sont toujours générés par le modèle.
+
+Routeur : un message qui commence par un article (« La dose de… ») n'est réécrit comme une suite de conversation que
+s'il est court (5 mots au plus, `MAX_FRAGMENT_WORDS`), pour ne pas transformer une question documentaire en question
+statistique.

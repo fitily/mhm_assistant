@@ -210,3 +210,14 @@ def test_api_response_uses_assistant_sender(monkeypatch):
 
     assert response.sender == ASSISTANT_NAME
     assert response.mode == "CHAT"
+
+
+def test_full_sentence_starting_with_an_article_is_not_rewritten_as_a_followup(monkeypatch):
+    def forbidden(*args, **kwargs):
+        raise AssertionError("pas de réécriture pour une phrase complète")
+
+    monkeypatch.setattr(router.ollama, "complete", forbidden)
+    history = [("What is the treatment of malaria in adults?", "I cannot find this information.")]
+
+    question = "La dose de paracétamol pour un adulte"
+    assert router.rewrite_followup(question, history) == question
