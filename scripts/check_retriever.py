@@ -2,7 +2,7 @@
 
     python scripts/check_retriever.py "votre question" ["autre question" ...]
 
-Vérifie que les scores (similarité cosinus) sont sur la même échelle que MIN_SCORE (0,55) : pour chaque question,
+Affiche aussi la décision du chatbot (MIN_BEST_SCORE puis MIN_SCORE). Vérifie que les scores (similarité cosinus) sont sur la même échelle que MIN_SCORE (0,55) : pour chaque question,
 le score LlamaIndex du meilleur passage doit être égal à 1 - (embedding <=> requête) calculé directement en SQL.
 """
 from __future__ import annotations
@@ -31,12 +31,17 @@ def sql_top(vector: list[float], k: int) -> list[tuple[float, str, int]]:
 
 
 def main(questions: list[str]) -> int:
-    threshold = get_settings().min_score
+    settings = get_settings()
+    threshold, best_threshold = settings.min_score, settings.min_best_score
     retriever, ok = LlamaIndexRetriever(), True
     for question in questions:
         hits = retriever.search(question, 5)
         reference = sql_top(ollama.embed([question])[0], 5)
-        print(f"\n« {question} »  (seuil MIN_SCORE = {threshold})")
+        best = hits[0]["score"] if hits else 0.0
+        decision = ("le chatbot répond avec les passages ≥ MIN_SCORE" if best >= best_threshold
+                    else "le chatbot répond « information absente du document »")
+        print(f"\n« {question} »  (MIN_BEST_SCORE = {best_threshold}, MIN_SCORE = {threshold})")
+        print(f"  Meilleur passage {best:.3f} → {decision}")
         for rank, hit in enumerate(hits):
             sql_score = reference[rank][0] if rank < len(reference) else float("nan")
             print(f"  {hit['score']:.4f} (SQL {sql_score:.4f})  {hit['file_name']} - page {hit['page']}  "
