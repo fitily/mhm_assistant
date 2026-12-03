@@ -12,11 +12,11 @@ def local_document_services():
         pytest.skip("Les services locaux Ollama et PostgreSQL vectoriel sont requis.")
 
 
+# Le corpus indexé ne contient plus que le manuel Quality Metrics (QM) : on vérifie qu'une question QM est répondue
+# avec ses sources, et qu'une question médicale hors QM est refusée clairement, sans source.
 @pytest.mark.parametrize("question", [
-    "what does HIV stand for",
-    "c'est quoi le VIH",
-    "HIV in Saudi Arabia",
-    "do you have any clue about HIV in Saudi Arabia",
+    "What is a pediatric service?",
+    "Qu'est-ce qu'un service de pédiatrie ?",
 ])
 def test_real_document_answers_include_sources(question):
     history = [("Bonjour", "Bonjour, comment puis-je vous aider.")]
@@ -26,10 +26,15 @@ def test_real_document_answers_include_sources(question):
     assert router.has_useful_content(result.text)
     assert result.sources
     assert all("page" in label for _, label in result.sources)
-    if question == "what does HIV stand for":
-        answer_text = result.text.split("\n\nSources :", 1)[0].lower()
-        assert any(term in answer_text
-                   for term in ("stands for", "means", "human immunodeficiency"))
-    if question == "do you have any clue about HIV in Saudi Arabia":
-        answer_text = result.text.split("\n\nSources :", 1)[0]
-        assert router.detect_lang(answer_text) == "en"
+
+
+@pytest.mark.parametrize("question", [
+    "what does HIV stand for",
+    "What is the treatment of malaria in adults?",
+])
+def test_medical_questions_outside_qm_documents_are_declined(question):
+    result = answer(question, forced="DOCS", history=[], user="integration")
+
+    assert result.mode == "DOCS"
+    assert not result.sources
+    assert "Quality Metrics (QM)" in result.text
