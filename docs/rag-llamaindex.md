@@ -151,3 +151,21 @@ et la liste des objectifs, est un seul passage de 1 597 caractères). Deux bruit
 (« 5 Pediatric service ») et les sommaires (lignes à points de conduite) ne sont plus envoyés au LLM ; les passages
 trouvés par mot-clé sont classés par leur similarité mesurée et seuls ceux proches du meilleur (écart ≤ 0,08) sont gardés,
 au lieu de l'ordre « nombre d'occurrences » qui ramenait la page des dosages (« MHM Mix »).
+
+## Validation d'ensemble (étape 6)
+
+Automatique (`make test`, depuis la racine) : matrice rôle × question dans `tests/unit/test_permissions.py` (les questions QM
+vont aux documents pour `admin` et `doctor`, jamais en SQL ; les statistiques sont en SQL pour `admin` et refusées au `doctor`),
+tests de récupération (`test_rag_context.py`, `test_retrieval.py`), tests d'intégration sur les vrais services.
+
+Manuelle, dans le chat (une fois par rôle) :
+
+| Question | admin | doctor |
+|---|---|---|
+| What is a pediatric service? | réponse + sources (pages 1/5) | idem |
+| who is MHM | réponse (page 5) + sources | idem |
+| what are the goals in pediatric services | liste complète des objectifs (page 5) | idem |
+| what to do before starting a shift | étapes complètes, pages 76/86/88 | idem |
+| What is the treatment of malaria in adults? | « introuvable dans les documents QM », sans source | idem |
+| How many patients are there at MHM ? | chiffre (SQL) | refus « statistiques non disponibles pour votre profil » |
+| Inona no tokony hataon'ny Ray aman-dreny rehefa teraka tsy tonga volana ny zanany? | extrait malagasy (pages 83–85) | idem |

@@ -191,3 +191,43 @@ def test_api_stream_refuses_token_without_role(client):
     response = client.post("/v1/chat/stream", json={"question": "Bonjour"}, headers=_headers(None))
 
     assert response.status_code == 403
+
+
+# --- Validation d'ensemble (étape 6) : les questions réellement posées dans le chat, pour chaque rôle -----------------
+QM_QUESTIONS = [
+    "who is MHM",
+    "what is a pediatric service",
+    "what are the goals in pediatric services",
+    "what to do before starting a shift",
+    "What is the treatment of malaria in adults?",  # hors QM : la recherche refusera, mais le routage reste « documents »
+    "Do you have paracetamol dosage for newborns?",  # routée vers les documents, jamais vers les statistiques
+]
+STATS_QUESTIONS = ["How many patients are there at MHM ?", "Give me the number of visits at MHM in June 2026"]
+
+
+@pytest.mark.parametrize("role", ["admin", "doctor"])
+@pytest.mark.parametrize("question", QM_QUESTIONS)
+def test_qm_questions_reach_the_documents_and_never_sql_for_both_roles(isolated, role, question):
+    result = chat_service.answer(question, role=role)
+
+    assert result.mode == "DOCS"
+    assert (isolated["docs"], isolated["sql"]) == (1, 0)
+
+
+@pytest.mark.parametrize("question", STATS_QUESTIONS)
+def test_statistics_questions_are_sql_for_admin_only(isolated, question):
+    assert chat_service.answer(question, role="admin").mode == "SQL"
+    assert isolated["sql"] == 1
+
+    refused = chat_service.answer(question, role="doctor")
+
+    assert isolated["sql"] == 1  # le médecin n'a pas déclenché de seconde requête SQL
+    assert "not available for your profile (doctor)" in refused.text
+    assert refused.mode != "SQL"
+
+
+def test_a_doctor_cannot_reach_sql_by_rephrasing_a_statistics_question_as_a_document_one(isolated):
+    for question in STATS_QUESTIONS + [STATS_FR]:
+        chat_service.answer(question, role="doctor")
+
+    assert isolated["sql"] == 0
