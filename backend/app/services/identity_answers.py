@@ -136,9 +136,9 @@ _GUIDE_TIPS = {
     "mg": "**Fomba tsara.** Fanontaniana iray isaky ny mandeha, miaraka amin'ny lohahevitra sy vanim-potoana mazava; mety hanampy amin'ny valiny lava ny bokotra manitatra ny fikandrana; afaka manoratra amin'ny teny frantsay, anglisy na malagasy ianao.",
 }
 _CLINICAL_NOTE = {
-    "fr": "Je suis une aide : je ne remplace pas votre jugement clinique.",
-    "en": "I am an aid: I do not replace your clinical judgement.",
-    "mg": "Mpanampy aho: tsy mitsahatra ny fitsarana ara-pitsaboana ataonao.",
+    "fr": "Je suis juste une aide : je ne remplace pas votre intelligence.",
+    "en": "I am just an aid: I do not replace your intelligence.",
+    "mg": "Mpanampy anao fotsiny aho: tsy mahasolo ny fahiratan-tsainao.",
 }
 
 
