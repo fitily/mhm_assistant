@@ -245,3 +245,12 @@ def test_opening_a_discovered_dashboard_by_its_superset_name(monkeypatch):
     _synced(monkeypatch, [Dashboard("d-aaa", "Tableau VIH", "22222222-2222-2222-2222-222222222222")], SyncInfo("superset"))
     result = chat_service.answer("Ouvre le dashboard Tableau VIH", role="admin")
     assert result.action == {"type": "open_dashboard", "dashboard": "d-aaa", "title": "Tableau VIH"}
+
+
+def test_chat_shows_no_superset_note_when_the_list_comes_from_the_local_catalogue(monkeypatch):
+    """Superset non configuré / injoignable : plus de « ⚠️ Superset n'a pas pu être consulté » dans la réponse."""
+    from app.domain.dashboard_catalog import SyncInfo
+    _synced(monkeypatch, [Dashboard("d-aaa", "Tableau VIH", "22222222-2222-2222-2222-222222222222")],
+            SyncInfo("catalog"))
+    text = chat_service.answer("Quels sont les dashboards disponibles ?", role="admin").text
+    assert "Tableau VIH" in text and "⚠️" not in text and "Superset" not in text

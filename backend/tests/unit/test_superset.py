@@ -378,6 +378,21 @@ def test_guest_token_works_for_a_dashboard_discovered_in_superset(fresh_cache, m
         superset_service.create_guest_access("d-inconnu", Principal("a@mhm.org", "admin"), client=source)
 
 
+def test_missing_superset_configuration_is_logged_as_a_warning_once(fresh_cache, caplog):
+    """Le chat n'affiche plus de note : l'exploitation voit l'absence de configuration dans les journaux, une seule fois."""
+    import logging
+
+    def not_configured():
+        raise ConfigurationError("Superset n'est pas configuré")
+
+    with caplog.at_level(logging.DEBUG, logger="mhm.superset"):
+        for _ in range(3):
+            dashboard_sync.current(not_configured, force=True)
+
+    records = [r for r in caplog.records if "Synchronisation des dashboards impossible" in r.getMessage()]
+    assert [r.levelno for r in records] == [logging.WARNING, logging.DEBUG, logging.DEBUG]
+
+
 def test_without_sync_never_calls_superset(fresh_cache):
     source = FakeSource([row(1, "X", UUID_A)])
     assert [d.key for d in superset_service.list_dashboards(sync=False, client=source)] == ["visite", "medicale"]

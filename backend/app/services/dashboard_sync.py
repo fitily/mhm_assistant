@@ -38,6 +38,7 @@ _dashboards: list[Dashboard] | None = None  # dernière liste lue dans Superset 
 _synced_at: float | None = None
 _attempt_at: float | None = None
 _ok = False
+_warned_not_configured = False  # l'absence de configuration n'est signalée qu'une fois (évite un message par minute)
 _changes: deque[Change] = deque(maxlen=50)
 _first_seen: dict[str, float | None] | None = None  # None : fichier d'état pas encore chargé / inexistant
 _state_loaded = False
@@ -51,9 +52,10 @@ def auto_key(uuid: str) -> str:
 
 def clear() -> None:
     """Remet tout à zéro (tests)."""
-    global _dashboards, _synced_at, _attempt_at, _ok, _first_seen, _state_loaded
+    global _dashboards, _synced_at, _attempt_at, _ok, _first_seen, _state_loaded, _warned_not_configured
     with _lock:
         _dashboards, _synced_at, _attempt_at, _ok = None, None, None, False
+        _warned_not_configured = False
         _first_seen, _state_loaded = None, False
         _changes.clear()
         _charts.clear()
@@ -71,7 +73,7 @@ def current(make_client: Callable[[], SupersetClient], *, force: bool = False) -
 
     Retourne None tant qu'aucune synchronisation n'a réussi ; sinon la dernière liste connue.
     """
-    global _dashboards, _synced_at, _attempt_at, _ok
+    global _dashboards, _synced_at, _attempt_at, _ok, _warned_not_configured
     with _lock:
         now = time.monotonic()
         # `force` (clé inconnue demandée) saute le cache, mais pas plus d'une lecture toutes les FORCE_GAP secondes
@@ -84,7 +86,11 @@ def current(make_client: Callable[[], SupersetClient], *, force: bool = False) -
             fresh = _build(client, client.list_embedded_dashboards(), now)
         except ConfigurationError as exc:
             _ok = False
-            log.debug("Synchronisation des dashboards impossible : %s", exc)
+            # WARNING la première fois (le chat n'affiche plus de note : c'est ici que l'exploitation le voit), puis DEBUG
+            level = logging.DEBUG if _warned_not_configured else logging.WARNING
+            _warned_not_configured = True
+            log.log(level, "Synchronisation des dashboards impossible : %s "
+                           "(la liste vient du catalogue local config/dashboards.yaml)", exc)
             return _dashboards
         except SupersetError as exc:
             _ok = False

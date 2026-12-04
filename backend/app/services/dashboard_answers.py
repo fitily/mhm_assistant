@@ -92,11 +92,6 @@ STALE = {
     "en": "⚠️ The list could not be refreshed from Superset (last sync: {when}): it may be out of date.",
     "mg": "⚠️ Tsy afaka nohavaozina avy ao amin'ny Superset ny lisitra (fanamarihana farany: {when}): mety efa lany andro izy.",
 }
-NOT_SYNCED = {
-    "fr": "⚠️ Superset n'a pas pu être consulté : cette liste vient du catalogue local et peut être incomplète.",
-    "en": "⚠️ Superset could not be reached: this list comes from the local catalogue and may be incomplete.",
-    "mg": "⚠️ Tsy azo ny Superset: avy amin'ny katalaogy eto an-toerana ity lisitra ity ary mety tsy feno.",
-}
 
 
 def _when(ts: float | None) -> str:
@@ -104,12 +99,12 @@ def _when(ts: float | None) -> str:
 
 
 def _note(info: SyncInfo | None, language: str) -> str:
-    """Avertissement si la liste n'est pas garantie à jour (jamais d'information obsolète présentée comme fiable)."""
+    """Avertissement si une liste issue de Superset n'a pas pu être actualisée (jamais d'information obsolète présentée
+    comme fiable). Sans synchronisation Superset (non configuré, injoignable), la liste vient du catalogue local : aucune
+    note dans le chat, la raison est dans les journaux (voir dashboard_sync)."""
     if info is None:
         return ""
-    if info.source != "superset":
-        return "\n" + NOT_SYNCED[language]
-    if info.stale:
+    if info.source == "superset" and info.stale:
         return "\n" + STALE[language].format(when=_when(info.synced_at))
     return ""
 
