@@ -145,3 +145,9 @@ qu'aux termes de `RAG_DOMAIN_TERMS` (une question sur le VIH ou le paludisme res
 
 Diagnostic : `python scripts/diagnose_rag.py "who is MHM"` (scores, mots-clés, contexte exact) et
 `python scripts/diagnose_rag.py --page 5` (passages indexés d'une page : qualité de l'extraction PDF et du découpage).
+
+Vérification sur la vraie base (`scripts/diagnose_rag.py`) : l'extraction et le découpage sont corrects (la page 5, avec « Who is MHM? »
+et la liste des objectifs, est un seul passage de 1 597 caractères). Deux bruits corrigés ensuite : les pages de titre
+(« 5 Pediatric service ») et les sommaires (lignes à points de conduite) ne sont plus envoyés au LLM ; les passages
+trouvés par mot-clé sont classés par leur similarité mesurée et seuls ceux proches du meilleur (écart ≤ 0,08) sont gardés,
+au lieu de l'ordre « nombre d'occurrences » qui ramenait la page des dosages (« MHM Mix »).

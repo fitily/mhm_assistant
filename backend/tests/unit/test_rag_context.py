@@ -218,3 +218,33 @@ def test_keyword_search_only_sends_plain_terms_to_the_database(monkeypatch):
     store.keyword_passages(["MHM", "x'; DROP TABLE y;--"], 3)
 
     assert any(p and "t0" in p and "t1" not in p for p in executed)  # le terme non alphanumérique est écarté
+
+
+def test_title_pages_and_tables_of_contents_are_not_sent_to_the_llm(monkeypatch):
+    """Diagnostic réel : « goals in pediatric services » ramenait le titre (p.1) et le sommaire de 2 500 caractères (p.3)."""
+    toc = "5 Pediatric service – MHM\nContents\n" + "".join(f"5.{i} SECTION ........................ {i}\n" for i in range(12))
+    goals = "Our goals in the pediatric Service:\n• Avoiding sickness and development delay\n• Providing high quality care"
+    hits = [_hit(5, 0.645, goals), _hit(1, 0.583, "5 Pediatric\nservice"), _hit(3, 0.536, toc)]
+    _use(monkeypatch, FakeRetriever(hits))
+
+    context, sources = documents.get_doc_context("what are the goals in pediatric services", language="en")
+
+    assert "Our goals in the pediatric Service" in context
+    assert "Contents" not in context and "page 1]" not in context
+    assert [label for _, label in sources] == ["qm.pdf - page 5"]
+
+
+def test_exact_search_keeps_only_passages_close_to_the_best_semantic_match(monkeypatch):
+    """Diagnostic réel : « who is MHM » ramenait aussi la page 48 (« MHM Mix », dosage) classée par nombre d'occurrences."""
+    page5 = _hit(5, 0.0, "Who is MHM? MHM is an NGO that provides medical services to people in need.")
+    page6 = _hit(6, 0.0, "MHM has 2 big and 4 small categories of pediatric medical care.")
+    page48 = _hit(48, 0.0, "MHM Mix MHM Mix MHM Mix: required dosage of medicine, 76/40 = 1.91 ml.")
+    vector = [_hit(5, 0.443, page5["content"]), _hit(6, 0.406, page6["content"]), _hit(48, 0.350, page48["content"])]
+    retriever = FakeRetriever(vector, keywords=[page48, page6, page5])  # ordre « nombre d'occurrences »
+    _use(monkeypatch, retriever)
+
+    context, sources = documents.get_doc_context("who is MHM", language="en")
+
+    assert [label.rsplit("page ", 1)[1] for _, label in sources] == ["5", "6"]
+    assert "1.91 ml" not in context
+    assert "Who is MHM? MHM is an NGO" in context

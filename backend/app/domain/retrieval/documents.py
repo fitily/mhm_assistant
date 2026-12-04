@@ -95,6 +95,7 @@ def get_doc_context(
     for hit in lexical:
         if not any(_same_passage(hit, other) for other in accepted):
             accepted.append(hit)
+    accepted = [hit for hit in accepted if not _is_low_information(hit["content"])]
     hits = accepted[:settings.top_k]
     malagasy_question = language == "mg"
     if malagasy_question:
@@ -129,19 +130,37 @@ def _lexical_hits(question: str, retriever, retrieved: list[dict], settings) -> 
     if not terms or search is None:
         return []
     try:
-        found = search(terms, 3)
+        found = search(terms, 8)
     except Exception as exc:  # noqa: BLE001 - la recherche exacte est un renfort : on garde le résultat vectoriel
         debug_trace("RAG mots-clés", reason="échec", error=str(exc)[:200])
         return []
     scores = {(h["file_name"], h["page"], h["content"]): float(h["score"]) for h in retrieved}
+    # Le terme apparaît partout (« MHM Mix » dans un calcul de dosage…) : on classe ces passages par leur similarité
+    # vectorielle mesurée et on ne garde que ceux proches du meilleur (sinon « who is MHM » ramenait la page des dosages).
+    measured = sorted(((scores.get((h["file_name"], h["page"], h["content"])), h) for h in found),
+                      key=lambda pair: -1.0 if pair[0] is None else pair[0], reverse=True)
+    best = next((s for s, _ in measured if s is not None), None)
     result = []
-    for hit in found:
-        # score = similarité vectorielle réelle si le passage a été trouvé aussi par la recherche vectorielle, sinon le
-        # seuil minimal (il n'y a pas de similarité mesurée pour ce passage).
-        score = scores.get((hit["file_name"], hit["page"], hit["content"]), settings.min_score)
-        result.append({**hit, "score": max(score, settings.min_score)})
+    for score, hit in measured:
+        if best is not None and (score is None or score < best - LEXICAL_MARGIN):
+            continue
+        # score affiché : la similarité réelle si elle est connue, sinon le seuil minimal (pas de similarité mesurée)
+        result.append({**hit, "score": max(score or 0.0, settings.min_score)})
+        if len(result) == 3:
+            break
     debug_trace("RAG mots-clés", terms=terms, pages=[h["page"] for h in result])
     return result
+
+
+# Écart maximal, en similarité, entre le meilleur passage trouvé par mot-clé et les suivants.
+LEXICAL_MARGIN = 0.08
+
+
+def _is_low_information(content: str) -> bool:
+    """Page de titre ou sommaire : elle ressemble à toute question sur le service mais ne contient aucune réponse."""
+    text = re.sub(r"\s+", " ", content).strip()
+    title_only = len(text) < 40 and re.match(r"\d", text) is not None  # ex. « 5 Pediatric service »
+    return title_only or len(re.findall(r"\.{5,}", content)) >= 3
 
 
 def _trim_at_sentence(text: str, limit: int) -> str:
