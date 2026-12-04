@@ -11,12 +11,14 @@ const LABELS = {
 }
 
 // Questions proposées dans le chat selon le rôle (celles qui fonctionnent pour ce profil).
+// Les documents (Quality Metrics) sont ouverts aux deux rôles ; les statistiques (Text-to-SQL) à l'administrateur seul.
 // C'est ici que se règlent les suggestions affichées : `suggestions` de stores/chat.js n'est plus utilisé.
 const SUGGESTIONS = {
   [ROLE_ADMIN]: [
     'Who are you?',
     'How many patients are there at MHM ?',
     'Give me the number of visits at MHM in June 2026',
+    'What is a pediatric service?',
   ],
   [ROLE_DOCTOR]: [
     'Who are you?',

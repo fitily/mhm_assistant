@@ -12,7 +12,7 @@ const props = defineProps({
 
 const auth = useAuthStore()
 const chat = useChatStore()
-// Les suggestions dépendent du rôle : un médecin n'a pas les statistiques, un admin n'a pas les documents.
+// Les suggestions dépendent du rôle : un médecin n'a pas les statistiques ; l'admin a statistiques ET documents QM.
 const suggestions = computed(() => suggestionsFor(auth.role))
 const scroller = ref(null)
 const input = ref(null)
@@ -44,7 +44,8 @@ watch(
           <img src="/images/iambovo-icon.jpeg" alt="" />
         </div>
         <h3>Hello, how can I help you today.</h3>
-        <p>You can ask question related to data and documents of MHM.</p>
+        <p v-if="auth.isAdmin">You can ask questions about MHM data and the Quality Metrics (QM) documents.</p>
+        <p v-else>You can ask questions about the MHM Quality Metrics (QM) documents.</p>
         <div class="suggestions">
           <button
             v-for="suggestion in suggestions"

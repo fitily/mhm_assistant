@@ -39,7 +39,7 @@ const shortcuts = [
     title: 'Want to search any documents?',
     text: 'Find information in the MHM Quality Metrics (QM) documents and get the corresponding sources',
     question: 'What is a pediatric service?',
-    roles: ['doctor'],
+    roles: ['admin', 'doctor'],
     icon: 'doc',
   },
   {
@@ -70,12 +70,12 @@ const visibleShortcuts = computed(() => shortcuts.filter((s) => s.roles.includes
       <h1>Welcome {{ auth.displayName }} 👋</h1>
       <p>
         <template v-if="auth.isDoctor">
-          Find the latest health updates in <strong>Medical news</strong>, and ask <strong>iA'mbovo</strong> a
-          question any time.
+          Find the latest health updates in <strong>Medical news</strong>, and ask <strong>iA'mbovo</strong> about
+          the Quality Metrics (QM) documents any time.
         </template>
         <template v-else>
-          Welcome to <strong>iA'mbovo</strong>. Click the blue bubble at the bottom right to chat with the
-          assistant, or choose a question below.
+          Welcome to <strong>iA'mbovo</strong>. Ask about MHM statistics or the Quality Metrics (QM) documents:
+          click the blue bubble at the bottom right to chat with the assistant, or choose a question below.
         </template>
       </p>
       <button class="btn" type="button" @click="chat.openFullscreen()">iA'mbovo</button>
