@@ -13,8 +13,8 @@ Vue ──(login → JWT avec rôle)──▶ POST /v1/chat
                            │
      ┌───────────┬─────────┴─────────┬────────────┐
  INDICATOR      SQL                DOCS        GENERAL / PATIENT
- requêtes     LLM → validator     pgvector      réponse courte /
- écrites      → EXPLAIN → exec    + Ollama      refus (dossier individuel)
+ requêtes     LLM → validator     LlamaIndex    réponse courte /
+ écrites      → EXPLAIN → exec    + pgvector    refus (dossier individuel)
  à la main    (vues analytics)
 ```
 
@@ -25,9 +25,11 @@ Vue ──(login → JWT avec rôle)──▶ POST /v1/chat
   Le text-to-SQL libre est le second niveau, borné aux vues autorisées.
 - **Authentification dans FastAPI** (JWT émis à la connexion, mots de passe hachés argon2).
   Comptes dans une base `ambovo_app` séparée des données médicales. Deux rôles :
-  `doctor` (documents uniquement) et `admin` (statistiques et dashboards uniquement).
+  `doctor` (documents QM uniquement) et `admin` (documents QM, statistiques et dashboards).
 - **Ollama et PostgreSQL en local** en développement ; Docker seulement pour la production.
-- **Pas de LlamaIndex** : requêtes pgvector directes (moins de dépendances, mémoire réduite).
+- **LlamaIndex pour le RAG** (documents Quality Metrics) : ingestion (`infrastructure/rag/llamaindex_ingest.py`) et
+  recherche (`llamaindex_retriever.py`) dans une table unique `data_documents_kb` (PGVectorStore). Le reste (routage,
+  seuils, prompts, sources, rôles) reste dans le code du projet. Voir `docs/rag-llamaindex.md`.
 
 ## À ajouter plus tard
 Observabilité (Prometheus/Grafana), `docker-compose`, CI GitHub, migrations Alembic,

@@ -1,6 +1,6 @@
 """Récupération avec LlamaIndex : la question est vectorisée (Ollama bge-m3) puis cherchée dans PGVectorStore.
 
-Même contrat que `PgVectorRetriever` : une liste de {file_name, page, content, score}, score = similarité cosinus.
+Contrat `DocumentRetriever` : une liste de {file_name, page, content, score}, score = similarité cosinus.
 """
 from __future__ import annotations
 

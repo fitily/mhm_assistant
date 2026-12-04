@@ -63,8 +63,8 @@ RESULTS_CALCULATED = {
     "en": "Here are the calculated results.",
     "mg": "Ireto ny valin'ny kajy.",
 }
-# Refus selon le rôle : un médecin n'a ni les statistiques ni les dashboards. (« DOCS » est ouvert aux deux rôles : ce
-# message n'est plus atteint tant que domain/permissions.py ne le restreint pas à nouveau.)
+# Refus selon le rôle : un médecin n'a ni les statistiques ni les dashboards. (Les documents QM sont ouverts aux deux
+# rôles ; un mode refusé sans message propre reçoit ACCESS_DENIED.)
 MODE_FORBIDDEN = {
     "SQL": {
         "fr": ("Les statistiques ne sont pas disponibles pour votre profil (médecin). "
@@ -76,17 +76,6 @@ MODE_FORBIDDEN = {
         "mg": ("Raha te hahafantatra mikasika ny antontan'isa ianao dia mifandraisa. "
                "amin'ny mpitantana. Afaka mamaly fanontaniana mikasika"
                "ny Quality Metrics (QM) kosa anefa aho."),
-    },
-    "DOCS": {
-        "fr": ("Les questions sur les documents Quality Metrics (QM) ne sont pas disponibles pour "
-               "votre profil (administrateur). Je peux répondre aux questions statistiques sur "
-               "les patients, consultations, sorties et diagnostics."),
-        "en": ("Questions about the Quality Metrics (QM) documents are not available for your profile "
-               "(administrator). I can answer statistical questions about patients, "
-               "consultations, discharges and diagnoses."),
-        "mg": ("Tsy azo ampiasaina amin'ny mombamomba anao (mpitantana) ny fanontaniana "
-               "momba ny antontan-taratasy Quality Metrics (QM). Afaka mamaly fanontaniana "
-               "momba ny antontan'isa ny marary, ny fizahana, ny fivoahana ary ny aretina aho."),
     },
 }
 MODE_FORBIDDEN["DASHBOARD"] = {

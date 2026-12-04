@@ -8,7 +8,6 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Protocol
 
-from app.core.config import get_settings
 
 
 class DocumentRetriever(Protocol):
@@ -23,9 +22,6 @@ class DocumentRetriever(Protocol):
 
 @lru_cache(maxsize=1)
 def get_retriever() -> DocumentRetriever:
-    """LlamaIndex par défaut (table data_documents_kb) ; RAG_BACKEND=pgvector réactive l'ancien moteur (table documents_kb)."""
-    if get_settings().rag_backend == "pgvector":
-        from app.infrastructure.rag.pgvector_retriever import PgVectorRetriever
-        return PgVectorRetriever()
+    """Retriever LlamaIndex (PGVectorStore, table data_documents_kb)."""
     from app.infrastructure.rag.llamaindex_retriever import LlamaIndexRetriever
     return LlamaIndexRetriever()

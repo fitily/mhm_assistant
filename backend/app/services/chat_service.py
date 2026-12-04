@@ -39,11 +39,6 @@ from app.services.document_answers import (
     _clean_doc_reply,
     _doc_error,
     _doc_sources,
-    _guard_research_claims,
-    _guard_research_percentages,
-    _is_research_context,
-    _knowledge_attitude_link_polarities,
-    _research_guidance,
 )
 from app.services import dashboard_answers, document_answers, identity_answers, superset_service
 from app.services.tabular_answers import _compose, _tabular

@@ -5,7 +5,7 @@ def _prompt(language="Malagasy"):
     return prompts.render(
         "docs", history="", context="EXTRAITS :\n[guide.pdf - page 84]\nAza mahandro sakafo iray efitra.\n",
         question="Inona no tokony hataon'ny Ray aman-dreny?", language=language,
-        research_guidance="Give a complete but concise answer, using only the excerpts.")
+        guidance="Give a complete but concise answer, using only the excerpts.")
 
 
 def test_docs_prompt_is_filled_and_keeps_the_excerpts_and_question():

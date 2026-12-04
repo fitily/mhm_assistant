@@ -179,7 +179,7 @@ def test_generation_gets_a_larger_window_and_answer_length_than_before(monkeypat
 def test_prompt_asks_to_combine_excerpts_and_not_to_deny_reworded_goals(monkeypatch):
     from app.domain import prompts
     prompt = prompts.render("docs", history="", context="EXTRAITS :\n", question="q", language="English",
-                            research_guidance="")
+                            guidance="")
     assert "Combine the relevant excerpts" in prompt
     assert "only when no excerpt addresses the question" in prompt
 

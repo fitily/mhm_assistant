@@ -5,7 +5,6 @@ import pytest
 from app.core.config import get_settings
 from app.domain.retrieval.retriever import get_retriever
 from app.infrastructure.rag import llamaindex_retriever as lr
-from app.infrastructure.rag.pgvector_retriever import PgVectorRetriever
 
 
 def _result(text, score, **metadata):
@@ -50,16 +49,6 @@ def fresh(monkeypatch):
     get_retriever.cache_clear()
 
 
-def test_backend_defaults_to_llamaindex(fresh):
-    fresh.delenv("RAG_BACKEND", raising=False)
+def test_retriever_is_llamaindex(fresh):
     assert isinstance(get_retriever(), lr.LlamaIndexRetriever)
 
-
-def test_legacy_retriever_stays_available_with_pgvector(fresh):
-    fresh.setenv("RAG_BACKEND", "pgvector")
-    assert isinstance(get_retriever(), PgVectorRetriever)
-
-
-def test_backend_llamaindex_is_selected_by_setting(fresh):
-    fresh.setenv("RAG_BACKEND", " LlamaIndex ")
-    assert isinstance(get_retriever(), lr.LlamaIndexRetriever)

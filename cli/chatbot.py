@@ -104,7 +104,7 @@ def chat() -> None:
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["ingest"] and len(sys.argv) >= 3:
-        from app.domain.retrieval.ingest import ingest_folder
+        from app.infrastructure.rag.llamaindex_ingest import ingest_folder
         n = ingest_folder(Path(sys.argv[2]), reset="--reset" in sys.argv)
         print(f"{n} passages ajoutés.")
     else:

@@ -6,11 +6,11 @@
 
 | Fonction | Aujourd'hui | Cible |
 |---|---|---|
-| Lecture des PDF | `pypdf` (`domain/retrieval/ingest.py`) | **`pypdf` conservé** : une page = un `Document` LlamaIndex avec ses métadonnées (fichier, page). Évite la dépendance `llama-index-readers-file` |
+| Lecture des PDF | `pypdf` (ancien `domain/retrieval/ingest.py`, supprimé à l'étape 7 ; remplacé par `infrastructure/rag/llamaindex_ingest.py`) | **`pypdf` conservé** : une page = un `Document` LlamaIndex avec ses métadonnées (fichier, page). Évite la dépendance `llama-index-readers-file` |
 | Découpage | `chunk_text` / `chunk_pages` (1500 caractères) | `SentenceSplitter` de LlamaIndex (étape 3) |
 | Embeddings | `ollama.embed` (`bge-m3`) | `OllamaEmbedding` (même modèle, même Ollama) |
 | Stockage vectoriel | table `documents_kb` en SQL écrit à la main | **`PGVectorStore`, une seule table pour tous les documents** |
-| Recherche | `vectors.similar` | retriever LlamaIndex (similarité cosinus, top-k) |
+| Recherche | ancien `vectors.similar` (supprimé) | retriever LlamaIndex (similarité cosinus, top-k) |
 | Reclassement, assemblage du contexte, prompts | `ranking.py`, `documents.py`, `config/prompts/docs.txt` | **inchangés** (étape 3.4) |
 | Génération (streaming, garde-fous, langues) | `ollama.py`, `document_answers.py`, `document_guards.py` | **inchangés** : LlamaIndex n'est pas utilisé pour générer |
 
@@ -52,8 +52,6 @@ Depuis la bascule (3.5), LlamaIndex est le moteur par défaut. Pour indexer (`ma
 
     python scripts/ingest_documents.py data/documents --reset
 
-`--legacy` indexe avec l'ancien moteur (table `documents_kb`), à n'utiliser qu'avec `RAG_BACKEND=pgvector`.
-
 Sans `--reset`, les PDF déjà indexés (même nom de fichier) sont ignorés.
 
 ## Retriever LlamaIndex (étape 3.3)
@@ -62,8 +60,8 @@ Sans `--reset`, les PDF déjà indexés (même nom de fichier) sont ignorés.
 `as_retriever(similarity_top_k=k)`. Il respecte l'interface `DocumentRetriever` (liste de `{file_name, page, content,
 score}`) : le classement, les prompts et les garde-fous ne changent pas.
 
-Le moteur est choisi par `RAG_BACKEND` : `llamaindex` (défaut, table `data_documents_kb`) ou `pgvector` (ancien moteur,
-table `documents_kb`, conservé comme repli jusqu'à l'étape 7, où ce réglage disparaîtra).
+LlamaIndex est le seul moteur (étape 7 : `RAG_BACKEND`, l'ancien retriever et l'ancienne ingestion sont supprimés).
+L'ancienne table `documents_kb` n'est plus lue : elle peut être supprimée à la main (`DROP TABLE documents_kb;`).
 
 Vérifier que les scores sont sur la même échelle que `MIN_SCORE` :
 
@@ -136,7 +134,7 @@ ne sont pas dans l'environnement de développement : `scripts/diagnose_rag.py` p
 | Nombre de passages | 3 au plus (`_rank_hits(…, 3)`), même avec `TOP_K` plus grand | `TOP_K` (5), regroupés par page dans l'ordre du manuel |
 | Information répartie sur plusieurs passages | un seul passage par endroit | les 2 meilleures pages sont complétées par leurs autres passages (si le budget le permet) |
 | Réponse coupée | `num_predict` 200, fenêtre 4096 | `DOCS_MAX_TOKENS` 450, `DOCS_NUM_CTX` 6144 ; une dernière phrase coupée est retirée |
-| Logique « article scientifique » active sur le manuel | classement par sections, seconde recherche avec « public awareness stigmatizing attitudes results tables » | retirée du chemin actif (le code reste dans `ranking.py` jusqu'à l'étape 7) |
+| Logique « article scientifique » active sur le manuel | classement par sections, seconde recherche avec « public awareness stigmatizing attitudes results tables » | supprimée à l'étape 7 (`ranking.py` et les garde-fous « étude » de `document_guards.py`) |
 | Question très courte avec un terme du corpus | « who is MHM » ≈ 0,5 < `MIN_BEST_SCORE` | recherche exacte des termes de `RAG_DOMAIN_TERMS` (MHM, Ambovo, QM) ; un passage qui les contient est retenu |
 | Consigne du prompt | « Keep the answer concise », « if they do not contain the answer, say so » | combiner les extraits, donner tous les éléments d'une liste, ne déclarer l'information absente que si aucun extrait ne la traite |
 

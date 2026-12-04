@@ -1,7 +1,7 @@
 """Ingestion des PDF avec LlamaIndex.
 
 PDF (pypdf) → un `Document` par page (métadonnées file_name, page) → `SentenceSplitter` → embeddings Ollama (bge-m3)
-→ `PGVectorStore` (table unique). Même signature que l'ancienne `domain.retrieval.ingest.ingest_folder`.
+→ `PGVectorStore` (table unique).
 """
 from __future__ import annotations
 

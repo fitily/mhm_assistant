@@ -2,30 +2,31 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.core.config import get_settings
-from app.domain.retrieval.retriever import get_retriever
-
-from app.domain.retrieval import documents, ranking
-from app.infrastructure.rag import pgvector_retriever
+from app.domain.retrieval import documents
 from app.services import chat_service
 
 
+# Faux retriever « embedding + similarité » : ces tests décrivent la logique de documents.get_doc_context (seuils,
+# traduction de secours) indépendamment du moteur de recherche.
+vectors_stub = SimpleNamespace(similar=None)
+
+
+class _EmbeddingRetriever:
+    def search(self, query, k, stage="embedding"):
+        vector = documents.ollama.embed([query], stage=stage)[0]
+        return vectors_stub.similar(vector, k)
+
+
 @pytest.fixture(autouse=True)
-def legacy_backend(monkeypatch):
-    """Ces tests simulent l'ancien moteur : on ignore le RAG_BACKEND de l'environnement de développement."""
-    monkeypatch.setenv("RAG_BACKEND", "pgvector")
-    get_settings.cache_clear()
-    get_retriever.cache_clear()
-    yield
-    get_settings.cache_clear()
-    get_retriever.cache_clear()
+def fake_retriever(monkeypatch):
+    monkeypatch.setattr(documents, "get_retriever", lambda: _EmbeddingRetriever())
 
 
 def test_below_threshold_returns_no_context(monkeypatch):
     settings = SimpleNamespace(top_k=4, min_score=0.55, min_best_score=0.55, max_context_chars=1000)
     monkeypatch.setattr(documents, "get_settings", lambda: settings)
     monkeypatch.setattr(documents.ollama, "embed", lambda texts, **kwargs: [[0.0]])
-    monkeypatch.setattr(pgvector_retriever.vectors, "similar", lambda vector, k: [
+    monkeypatch.setattr(vectors_stub, "similar", lambda vector, k: [
         {"score": 0.54, "file_name": "guide.pdf", "page": 1, "content": "irrelevant"}])
 
     assert documents.get_doc_context("question") == ("", [])
@@ -42,7 +43,7 @@ def test_non_english_query_is_searched_as_written_without_translation(monkeypatc
     embedded = []
     monkeypatch.setattr(documents.ollama, "embed",
                         lambda texts, **kwargs: embedded.extend(texts) or [[0.0]])
-    monkeypatch.setattr(pgvector_retriever.vectors, "similar", lambda vector, k: [
+    monkeypatch.setattr(vectors_stub, "similar", lambda vector, k: [
         {"score": 0.6, "file_name": "qc.pdf", "page": 84, "content": "Aza mahandro sakafo iray efitra"}])
 
     context, sources = documents.get_doc_context("Inona no tokony hatao ?", language="mg")
@@ -63,7 +64,7 @@ def test_translation_is_only_a_fallback_when_nothing_passes_the_threshold(monkey
         return [[float(len(embedded))]]
 
     monkeypatch.setattr(documents.ollama, "embed", embed)
-    monkeypatch.setattr(pgvector_retriever.vectors, "similar", lambda vector, k: [
+    monkeypatch.setattr(vectors_stub, "similar", lambda vector, k: [
         {"score": 0.40 if vector[0] == 1.0 else 0.56, "file_name": "guide.pdf", "page": 1,
          "content": "HIV definition"}])
 
@@ -113,71 +114,6 @@ def test_document_citations_are_built_from_retrieved_metadata(monkeypatch):
 
 
 
-def test_abstract_excerpt_focuses_on_results_instead_of_background():
-    content = (
-        "[RAG section=abstract type=prose]\n"
-        + "Background about the topic. " * 40
-        + "Results: Blood transmission awareness was 92.6%. "
-        + "Knowledge was correlated with age and education.")
-
-    excerpt = ranking._relevant_excerpt(content, "HIV in Saudi Arabia")
-
-    assert "Results:" in excerpt
-    assert "Blood transmission awareness" in excerpt
-    assert "Background about the topic" not in excerpt
-
-
-def test_research_reranking_promotes_results_tables_and_conclusion():
-    retrieved = [
-        {"file_name": "study.pdf", "page": 1, "score": 0.91,
-         "content": "[RAG section=introduction type=prose]\nBackground"},
-        {"file_name": "study.pdf", "page": 1, "score": 0.60,
-         "content": "[RAG section=abstract type=prose]\nStudy summary"},
-        {"file_name": "study.pdf", "page": 2, "score": 0.74,
-         "content": "[RAG section=results type=prose]\nKey results"},
-        {"file_name": "study.pdf", "page": 3, "score": 0.73,
-         "content": "[RAG section=results type=table table=2]\nTransmission"},
-        {"file_name": "study.pdf", "page": 4, "score": 0.72,
-         "content": "[RAG section=results type=table table=3]\nAttitudes"},
-        {"file_name": "study.pdf", "page": 6, "score": 0.68,
-         "content": "[RAG section=conclusion type=prose]\nConclusion"},
-    ]
-
-    ranked, is_research = ranking._rank_hits(retrieved, 3)
-
-    assert is_research
-    assert [hit["content"].splitlines()[0] for hit in ranked] == [
-        "[RAG section=results type=table table=2]",
-        "[RAG section=results type=table table=3]",
-        "[RAG section=conclusion type=prose]",
-    ]
-
-
-
-def test_legacy_research_retrieval_excludes_background_references_and_other_studies():
-    retrieved = [
-        {"file_name": "study.pdf", "page": 1, "score": 0.91,
-         "content": "1. INTRODUCTION Prior work was limited."},
-        {"file_name": "study.pdf", "page": 7, "score": 0.85,
-         "content": "References Author A. PMID: 12345. Author B. PMID: 67890."},
-        {"file_name": "study.pdf", "page": 4, "score": 0.70,
-         "content": "Table 3 illustrates the attitudes. Table 4 shows knowledge scores."},
-        {"file_name": "study.pdf", "page": 3, "score": 0.74,
-         "content": "Table 2. Awareness of transmission. Blood exposure 92%."},
-        {"file_name": "study.pdf", "page": 6, "score": 0.67,
-         "content": "5. CONCLUSION Awareness gaps remained."},
-        {"file_name": "other-study.pdf", "page": 2, "score": 0.90,
-         "content": "[RAG section=results type=prose]\nA separate study."},
-    ]
-
-    ranked, is_research = ranking._rank_hits(retrieved, 3)
-
-    assert is_research
-    assert [hit["page"] for hit in ranked] == [3, 4, 6]
-    assert all(hit["file_name"] == "study.pdf" for hit in ranked)
-    assert [ranking._section_info(hit)[0] for hit in ranked] == [
-        "results", "results", "conclusion"]
-
 
 
 
@@ -219,7 +155,7 @@ def _two_threshold_settings():
 def test_no_context_when_the_best_passage_is_below_the_best_threshold(monkeypatch):
     monkeypatch.setattr(documents, "get_settings", _two_threshold_settings)
     monkeypatch.setattr(documents.ollama, "embed", lambda texts, **kwargs: [[0.0]])
-    monkeypatch.setattr(pgvector_retriever.vectors, "similar", lambda vector, k: [
+    monkeypatch.setattr(vectors_stub, "similar", lambda vector, k: [
         {"score": 0.507, "file_name": "qc.pdf", "page": 107, "content": "aminoglycosides therapy"},
         {"score": 0.48, "file_name": "qc.pdf", "page": 19, "content": "gestational age"}])
 
@@ -229,7 +165,7 @@ def test_no_context_when_the_best_passage_is_below_the_best_threshold(monkeypatc
 def test_passages_down_to_min_score_are_kept_once_the_best_one_passes(monkeypatch):
     monkeypatch.setattr(documents, "get_settings", _two_threshold_settings)
     monkeypatch.setattr(documents.ollama, "embed", lambda texts, **kwargs: [[0.0]])
-    monkeypatch.setattr(pgvector_retriever.vectors, "similar", lambda vector, k: [
+    monkeypatch.setattr(vectors_stub, "similar", lambda vector, k: [
         {"score": 0.62, "file_name": "qc.pdf", "page": 1, "content": "Pediatric service overview"},
         {"score": 0.50, "file_name": "qc.pdf", "page": 10, "content": "Healthy food after breastfeeding"},
         {"score": 0.40, "file_name": "qc.pdf", "page": 99, "content": "Unrelated passage"}])
@@ -247,7 +183,7 @@ def test_malagasy_question_gets_the_malagasy_paragraphs_of_the_passages(monkeypa
     english = "Pediatric service overview for the whole hospital with no translation at all."
     bilingual = ("Please always come back for all check-ups.\n(1. Miverena foana amin'ny fanaraha-maso rehetra "
                  "satria tianay arahina ny fahasalaman'ny zanakao)")
-    monkeypatch.setattr(pgvector_retriever.vectors, "similar", lambda vector, k: [
+    monkeypatch.setattr(vectors_stub, "similar", lambda vector, k: [
         {"score": 0.70, "file_name": "qc.pdf", "page": 1, "content": english},
         {"score": 0.62, "file_name": "qc.pdf", "page": 84, "content": bilingual},
         {"score": 0.60, "file_name": "qc.pdf", "page": 83, "content": bilingual.replace("1.", "2.")}])

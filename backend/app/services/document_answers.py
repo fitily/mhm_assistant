@@ -1,4 +1,4 @@
-"""Grounded document-answer generation and research-claim safeguards."""
+"""Génération de la réponse documentaire à partir des extraits récupérés."""
 from __future__ import annotations
 
 import re
@@ -18,13 +18,7 @@ from app.domain.retrieval.malagasy import answer_from_context
 from app.infrastructure.llm import ollama
 from app.services.answer_messages import DOCS_DOWN, DOCS_LANGUAGE_FALLBACK, DOCS_MALAGASY_LEAD, LLM_DOWN, LLM_TIMEOUT, NO_DOC
 from app.services.answer_language import _is_language_prefix
-from app.services.document_guards import (
-    _guard_research_claims,
-    _guard_research_percentages,
-    _is_research_context,
-    _knowledge_attitude_link_polarities,
-    _research_guidance,
-)
+from app.services.document_guards import _answer_guidance
 
 
 def _doc_sources(text: str, sources, language: str) -> str:
@@ -43,7 +37,6 @@ def _doc_error(
     excerpts = re.findall(r"(?m)^\[([^\]\n]+)\]\n(.*?)(?=^---\s*$|\Z)", context, re.S)
     lines = [message]
     for label, content in excerpts[:3]:
-        content = re.sub(r"(?m)^\[RAG section=[^\]]+\]\s*\n", "", content)
         excerpt_lines = [
             line
             for raw_line in content.strip().splitlines()
@@ -104,13 +97,11 @@ def _docs(
         context=context,
         question=question,
         language=router.language_name(lang),
-        research_guidance=_research_guidance(context, lang),
+        guidance=_answer_guidance(lang),
     )
-    research_context = _is_research_context(context)
     try:
         if on_docs_wait:
             on_docs_wait()
-        buffered_sentence = ""
         pending_language_tokens: list[str] = []
         language_stream_started = False
 
@@ -127,34 +118,14 @@ def _docs(
                 pending_language_tokens.clear()
                 language_stream_started = True
 
-        def emit_guarded(piece: str) -> None:
-            nonlocal buffered_sentence
-            if not on_docs_token:
-                return
-            buffered_sentence += piece
-            completed = re.split(r"(?<=[.!?])\s+", buffered_sentence)
-            buffered_sentence = completed.pop()
-            for sentence in completed:
-                guarded = _guard_research_claims(sentence, context, lang)
-                emit_language_safe(_guard_research_percentages(guarded, context, lang))
-
         reply = ollama.stream(
             prompt,
             predict=get_settings().docs_max_tokens,
-            emit=(
-                emit_guarded
-                if on_docs_token and research_context
-                else emit_language_safe if on_docs_token else None
-            ),
+            emit=emit_language_safe if on_docs_token else None,
             stage="génération DOCS",
             num_ctx=get_settings().docs_num_ctx,
         )
-        if buffered_sentence and on_docs_token and research_context:
-            guarded = _guard_research_claims(buffered_sentence, context, lang)
-            emit_language_safe(_guard_research_percentages(guarded, context, lang))
         clean_reply = _drop_unfinished_tail(_clean_doc_reply(reply))
-        clean_reply = _guard_research_claims(clean_reply, context, lang)
-        clean_reply = _guard_research_percentages(clean_reply, context, lang)
         verification_started = time.perf_counter()
         detected_lang = router.detect_lang(clean_reply)
         debug_trace(
