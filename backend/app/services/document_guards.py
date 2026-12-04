@@ -70,9 +70,9 @@ def _is_research_context(context: str) -> bool:
 def _research_guidance(context: str, language: str) -> str:
     if not _is_research_context(context):
         return (
-            "Réponse concise, selon les extraits."
+            "Réponse complète mais concise, selon les extraits uniquement."
             if language == "fr"
-            else "Keep the answer concise and use only the excerpts."
+            else "Give a complete but concise answer, using only the excerpts."
         )
     if language == "fr":
         return (

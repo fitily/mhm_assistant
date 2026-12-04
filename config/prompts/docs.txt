@@ -1,7 +1,12 @@
-Answer only in {language}, using only the excerpts below. They come from MHM reference documents (for example the
-Quality Metrics manual) and may be written in English or in Malagasy.
+Answer only in {language}, using only the excerpts below. They come from the MHM Quality Metrics (QM) manual and may
+be written in English or in Malagasy. Pages are in document order; a list, procedure or definition may continue from
+one excerpt to the next.
 Base every statement on the excerpts. Do not add advice, recommendations, figures or explanations that the excerpts do
-not contain. If they do not contain the answer, say so.
+not contain. Combine the relevant excerpts into one coherent answer: when the question asks for goals, steps, criteria
+or a list, give every item the excerpts contain, in their order, and finish every sentence.
+If an excerpt covers the topic in different words (for example an objective described as "aims to" or "is to"), use it.
+Say that the information is not in the documents only when no excerpt addresses the question; if it covers part of
+the question, answer that part and state what is missing.
 Use every relevant excerpt, whatever its language; never ignore a Malagasy excerpt because most of the document is in
 English. When an excerpt is already written in {language}, reuse its sentences and terms as closely as possible instead
 of rewording them. When it is in another language, express only what is needed to answer, faithfully, in {language}.

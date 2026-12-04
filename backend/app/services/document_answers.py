@@ -8,7 +8,7 @@ from textwrap import wrap
 
 import httpx
 
-from app.core.config import debug_trace
+from app.core.config import debug_trace, get_settings
 from app.core.errors import ConfigurationError
 from app.domain import prompts, router
 from app.domain.formatting import format_history
@@ -140,19 +140,19 @@ def _docs(
 
         reply = ollama.stream(
             prompt,
-            predict=200,
+            predict=get_settings().docs_max_tokens,
             emit=(
                 emit_guarded
                 if on_docs_token and research_context
                 else emit_language_safe if on_docs_token else None
             ),
             stage="génération DOCS",
-            num_ctx=4096,
+            num_ctx=get_settings().docs_num_ctx,
         )
         if buffered_sentence and on_docs_token and research_context:
             guarded = _guard_research_claims(buffered_sentence, context, lang)
             emit_language_safe(_guard_research_percentages(guarded, context, lang))
-        clean_reply = _clean_doc_reply(reply)
+        clean_reply = _drop_unfinished_tail(_clean_doc_reply(reply))
         clean_reply = _guard_research_claims(clean_reply, context, lang)
         clean_reply = _guard_research_percentages(clean_reply, context, lang)
         verification_started = time.perf_counter()
@@ -180,10 +180,10 @@ def _docs(
             )
             clean_reply = _clean_doc_reply(ollama.complete(
                 translation,
-                200,
+                get_settings().docs_max_tokens,
                 temperature=0,
                 stage="traduction de la réponse",
-                num_ctx=4096,
+                num_ctx=get_settings().docs_num_ctx,
             ))
             verification_started = time.perf_counter()
             detected_lang = router.detect_lang(clean_reply)
@@ -218,6 +218,18 @@ def _docs(
     if on_docs_token and not language_stream_started:
         on_docs_token(clean_reply)
     return AnswerResult(_doc_sources(clean_reply, sources, lang), "DOCS", sources=tuple(sources))
+
+
+def _drop_unfinished_tail(text: str) -> str:
+    """Retire la dernière phrase si la génération a été coupée (longueur maximale atteinte) au milieu d'une phrase."""
+    stripped = text.rstrip()
+    if not stripped or stripped[-1] in ".!?…:;)»\"'*":
+        return text
+    lines = stripped.split("\n")
+    if len(lines) > 1:  # liste ou paragraphes : on retire la dernière ligne coupée
+        return "\n".join(lines[:-1]).rstrip()
+    cut = max(stripped.rfind(mark) for mark in (". ", "! ", "? "))
+    return stripped[:cut + 1].rstrip() if cut > len(stripped) // 3 else text
 
 
 def _clean_doc_reply(reply: str) -> str:

@@ -123,3 +123,25 @@ extraits du document (`DOCS_LANGUAGE_FALLBACK`). Français et anglais sont toujo
 Routeur : un message qui commence par un article (« La dose de… ») n'est réécrit comme une suite de conversation que
 s'il est court (5 mots au plus, `MAX_FRAGMENT_WORDS`), pour ne pas transformer une question documentaire en question
 statistique.
+
+## Qualité des réponses : contexte complet (décembre 2026)
+
+Tests réels dans le chat : « who is MHM » répondait « introuvable », « goals in pediatric services » était déclaré absent
+et la liste d'étapes de « what to do before starting a shift » était coupée. Causes trouvées dans le code (le PDF et la base
+ne sont pas dans l'environnement de développement : `scripts/diagnose_rag.py` permet de les vérifier sur la vraie base) :
+
+| Cause | Avant | Maintenant |
+|---|---|---|
+| Passages coupés avant d'être envoyés au LLM | 600 caractères sur ~1 500 par passage (`_relevant_excerpt`) | passages complets, coupés à une fin de phrase seulement si le budget est dépassé |
+| Nombre de passages | 3 au plus (`_rank_hits(…, 3)`), même avec `TOP_K` plus grand | `TOP_K` (5), regroupés par page dans l'ordre du manuel |
+| Information répartie sur plusieurs passages | un seul passage par endroit | les 2 meilleures pages sont complétées par leurs autres passages (si le budget le permet) |
+| Réponse coupée | `num_predict` 200, fenêtre 4096 | `DOCS_MAX_TOKENS` 450, `DOCS_NUM_CTX` 6144 ; une dernière phrase coupée est retirée |
+| Logique « article scientifique » active sur le manuel | classement par sections, seconde recherche avec « public awareness stigmatizing attitudes results tables » | retirée du chemin actif (le code reste dans `ranking.py` jusqu'à l'étape 7) |
+| Question très courte avec un terme du corpus | « who is MHM » ≈ 0,5 < `MIN_BEST_SCORE` | recherche exacte des termes de `RAG_DOMAIN_TERMS` (MHM, Ambovo, QM) ; un passage qui les contient est retenu |
+| Consigne du prompt | « Keep the answer concise », « if they do not contain the answer, say so » | combiner les extraits, donner tous les éléments d'une liste, ne déclarer l'information absente que si aucun extrait ne la traite |
+
+Ce qui ne change pas : les seuils (`MIN_BEST_SCORE`, `MIN_SCORE`) pour les questions hors QM, la recherche exacte ne s'applique
+qu'aux termes de `RAG_DOMAIN_TERMS` (une question sur le VIH ou le paludisme reste refusée), les rôles, les sources.
+
+Diagnostic : `python scripts/diagnose_rag.py "who is MHM"` (scores, mots-clés, contexte exact) et
+`python scripts/diagnose_rag.py --page 5` (passages indexés d'une page : qualité de l'extraction PDF et du découpage).

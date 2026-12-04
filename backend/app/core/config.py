@@ -50,6 +50,9 @@ class Settings:
     sql_max_attempts: int
     max_question_chars: int
     max_context_chars: int
+    docs_num_ctx: int
+    docs_max_tokens: int
+    rag_domain_terms: tuple[str, ...]
     sql_timeout_ms: int
     max_explain_cost: float
     mhm_debug: bool
@@ -90,14 +93,19 @@ def get_settings() -> Settings:
         llm_model=os.getenv("LLM_MODEL", "llama3.2"),
         embed_model=os.getenv("EMBED_MODEL", "bge-m3"),
         num_ctx=int(os.getenv("NUM_CTX", "4096")),
-        top_k=int(os.getenv("TOP_K", "4")),
+        top_k=int(os.getenv("TOP_K", "5")),
         min_score=float(os.getenv("MIN_SCORE", "0.45")),
         min_best_score=float(os.getenv("MIN_BEST_SCORE", "0.55")),
         max_sql_rows=50,
         max_result_chars=2500,
         sql_max_attempts=2,
         max_question_chars=2000,
-        max_context_chars=7000,
+        max_context_chars=int(os.getenv("MAX_CONTEXT_CHARS", "9000")),
+        # Fenêtre et longueur de réponse de la génération documentaire (avant : 4096 et 200, qui coupaient les réponses)
+        docs_num_ctx=int(os.getenv("DOCS_NUM_CTX", "6144")),
+        docs_max_tokens=int(os.getenv("DOCS_MAX_TOKENS", "450")),
+        # Termes propres au corpus, cherchés aussi par mots-clés (l'embedding d'une question courte les rapproche mal)
+        rag_domain_terms=tuple(t.strip() for t in os.getenv("RAG_DOMAIN_TERMS", "MHM,Ambovo,QM").split(",") if t.strip()),
         sql_timeout_ms=int(os.getenv("SQL_TIMEOUT_MS", "10000")),
         max_explain_cost=float(os.getenv("MAX_EXPLAIN_COST", "200000")),
         mhm_debug=os.getenv("MHM_DEBUG", "0") == "1",

@@ -32,6 +32,14 @@ class LlamaIndexRetriever:
                 store.get_vector_store(), embed_model=Settings.embed_model)
         return self._index
 
+    def page_chunks(self, file_name: str, page: int) -> list[str]:
+        """Passages d'une page, dans l'ordre du document (complète un passage trouvé par la recherche)."""
+        return store.page_texts(file_name, page)
+
+    def keyword_search(self, terms: list[str], k: int) -> list[dict]:
+        """Recherche exacte de termes du corpus (ex. « MHM ») ; renfort de la recherche vectorielle."""
+        return store.keyword_passages(terms, k)
+
     def search(self, query: str, k: int, stage: str = "embedding") -> list[dict]:
         results = self._get_index().as_retriever(similarity_top_k=k).retrieve(query)
         return sorted((to_hit(r) for r in results), key=lambda hit: hit["score"], reverse=True)

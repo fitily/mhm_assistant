@@ -24,7 +24,7 @@ def test_docs_prompt_enforces_detected_language(monkeypatch):
 
     assert result.mode == "DOCS"
     assert "Answer only in English" in seen[0]
-    assert "Keep the answer concise" in seen[0]
+    assert "complete but concise answer" in seen[0]
     assert "Bonjour" in seen[0]
 
 
@@ -49,7 +49,7 @@ def test_short_document_answer_is_not_rejected(monkeypatch):
     assert "guide.pdf - page 2" in result.text
 
 
-def test_docs_streams_with_wait_message_and_short_generation_settings(monkeypatch):
+def test_docs_streams_with_wait_message_and_complete_answer_settings(monkeypatch):
     monkeypatch.setattr(
         chat_service,
         "get_doc_context",
@@ -74,8 +74,8 @@ def test_docs_streams_with_wait_message_and_short_generation_settings(monkeypatc
     )
 
     assert events == ["wait", "Réponse documentée."]
-    assert calls[0]["predict"] == 200
-    assert calls[0]["num_ctx"] == 4096
+    assert calls[0]["predict"] >= 400  # avant : 200, qui coupait les listes d'étapes
+    assert calls[0]["num_ctx"] >= 6144  # avant : 4096
     assert calls[0]["stage"] == "génération DOCS"
     assert result.text.startswith("Réponse documentée.")
 

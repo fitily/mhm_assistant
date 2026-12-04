@@ -1,6 +1,7 @@
 """Recherche vectorielle et assemblage des passages documentaires."""
 from __future__ import annotations
 
+import re
 import time
 
 import httpx
@@ -8,12 +9,6 @@ import httpx
 from app.core.config import debug_trace, get_settings
 from app.domain import prompts
 from app.domain.formatting import format_history
-from app.domain.retrieval.ranking import (
-    _SECTION_MARKER,
-    _rank_hits,
-    _relevant_excerpt,
-    _section_info,
-)
 from app.domain.retrieval.malagasy import malagasy_blocks, malagasy_excerpt
 from app.domain.retrieval.retriever import get_retriever
 from app.infrastructure.llm import ollama
@@ -94,50 +89,13 @@ def get_doc_context(
     # puis les passages suivants sont gardés jusqu'à min_score.
     best_score = max((hit["score"] for hit in retrieved), default=0.0)
     accepted = [hit for hit in retrieved if hit["score"] >= settings.min_score] if best_score >= settings.min_best_score else []
-    primary_file = retrieved[0]["file_name"] if retrieved else None
-    primary_research = any(
-        hit["file_name"] == primary_file
-        and _section_info(hit)[0] in {
-            "abstract", "results", "results_discussion", "discussion", "conclusion",
-        }
-        for hit in retrieved
-    )
-    if primary_research:
-        expanded_query = f"{query} public awareness stigmatizing attitudes results tables"
-        research_started = time.perf_counter()
-        research_hits = retriever.search(
-            expanded_query,
-            candidate_count,
-            stage="embedding des résultats de l'étude",
-        )
-        debug_trace(
-            "RAG recherche résultats",
-            duration_ms=round((time.perf_counter() - research_started) * 1000, 2),
-            prompt_tokens=ollama.estimate_tokens(expanded_query),
-            result_tokens=len(research_hits),
-        )
-        merged: dict[tuple[str, int | None, str], dict] = {}
-        for hit in retrieved + research_hits:
-            key = (hit["file_name"], hit["page"], hit["content"])
-            existing = merged.get(key)
-            if existing is None:
-                merged[key] = dict(hit)
-            else:
-                existing["score"] = max(float(existing["score"]), float(hit["score"]))
-        retrieved = list(merged.values())
-        accepted = [hit for hit in retrieved if hit["score"] >= settings.min_score]
-        secondary_floor = max(0.0, settings.min_score - 0.10)
-        accepted.extend(
-            hit for hit in retrieved
-            if hit["file_name"] == primary_file
-            and hit["score"] >= secondary_floor
-            and _section_info(hit)[0] in {
-                "abstract", "results", "results_discussion", "discussion", "conclusion",
-            }
-            and hit not in accepted
-        )
-
-    hits, research_source = _rank_hits(accepted, 3)
+    # Termes propres au corpus (« MHM »…) : l'embedding d'une question très courte les rapproche mal du texte, alors qu'une
+    # recherche exacte les retrouve. Un passage qui contient le terme demandé est retenu même sous le seuil sémantique.
+    lexical = _lexical_hits(question, retriever, retrieved, settings)
+    for hit in lexical:
+        if not any(_same_passage(hit, other) for other in accepted):
+            accepted.append(hit)
+    hits = accepted[:settings.top_k]
     malagasy_question = language == "mg"
     if malagasy_question:
         # Question en malagasy : on privilégie les passages qui contiennent le texte malagasy du manuel, dans l'ordre
@@ -146,57 +104,113 @@ def get_doc_context(
         if malagasy_hits:
             hits = sorted(malagasy_hits, key=lambda hit: (hit["file_name"], hit["page"] or 0))
     debug_trace(
-        "RAG reclassement",
-        research_source=research_source,
-        selected=[{
-            "file": hit["file_name"],
-            "page": hit["page"],
-            "section": _section_info(hit)[0],
-            "type": _section_info(hit)[1],
-            "table": _section_info(hit)[2],
-            "score": float(hit["score"]),
-        } for hit in hits],
+        "RAG sélection",
+        selected=[{"file": hit["file_name"], "page": hit["page"], "score": float(hit["score"])} for hit in hits],
+        lexical=len(lexical),
     )
     if not hits:
         debug_trace("RAG rejet", reason="seuil de similarité", threshold=settings.min_score,
                     best_threshold=settings.min_best_score, best_score=best_score)
         return "", []
 
+    if malagasy_question and any(malagasy_blocks(hit["content"]) for hit in hits):
+        return _malagasy_context(hits, query, settings)
+    return _context(hits, retriever, settings)
+
+
+def _same_passage(a: dict, b: dict) -> bool:
+    return (a["file_name"], a["page"], a["content"]) == (b["file_name"], b["page"], b["content"])
+
+
+def _lexical_hits(question: str, retriever, retrieved: list[dict], settings) -> list[dict]:
+    """Passages contenant exactement un terme du corpus cité dans la question (ex. « MHM »)."""
+    terms = [t for t in getattr(settings, "rag_domain_terms", ()) if re.search(rf"(?i)\b{re.escape(t)}\b", question)]
+    search = getattr(retriever, "keyword_search", None)
+    if not terms or search is None:
+        return []
+    try:
+        found = search(terms, 3)
+    except Exception as exc:  # noqa: BLE001 - la recherche exacte est un renfort : on garde le résultat vectoriel
+        debug_trace("RAG mots-clés", reason="échec", error=str(exc)[:200])
+        return []
+    scores = {(h["file_name"], h["page"], h["content"]): float(h["score"]) for h in retrieved}
+    result = []
+    for hit in found:
+        # score = similarité vectorielle réelle si le passage a été trouvé aussi par la recherche vectorielle, sinon le
+        # seuil minimal (il n'y a pas de similarité mesurée pour ce passage).
+        score = scores.get((hit["file_name"], hit["page"], hit["content"]), settings.min_score)
+        result.append({**hit, "score": max(score, settings.min_score)})
+    debug_trace("RAG mots-clés", terms=terms, pages=[h["page"] for h in result])
+    return result
+
+
+def _trim_at_sentence(text: str, limit: int) -> str:
+    """Coupe à `limit` caractères au plus, à la fin de la dernière phrase complète (jamais au milieu d'un mot)."""
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    end = max(cut.rfind(mark) for mark in (". ", "! ", "? ", ".\n", "\n"))
+    return (cut[:end + 1] if end > limit // 2 else cut.rsplit(" ", 1)[0]).rstrip() + " …"
+
+
+def _malagasy_context(hits: list[dict], query: str, settings) -> tuple[str, list[tuple[float, str]]]:
     parts, sources, seen = [], [], set()
     size = len("EXTRAITS :\n")
     for hit in hits:
         page = hit["page"] if hit["page"] is not None else "?"
         label = f"{hit['file_name']} - page {page}"
-        section, kind, table_id = _section_info(hit)
-        content = hit["content"]
-        if malagasy_question and malagasy_blocks(content):
-            excerpt = malagasy_excerpt(content, query)
-            part = f"[{label}]\n{excerpt}"
-            if size + len(part) + 5 > settings.max_context_chars:
-                break
-            parts.append(part)
-            size += len(part) + 5
-            if label not in seen:
-                seen.add(label)
-                sources.append((float(hit["score"]), label))
-            continue
-        if not _SECTION_MARKER.match(content):
-            marker = f"[RAG section={section} type={kind}"
-            if table_id:
-                marker += f" table={table_id}"
-            content = f"{marker}]\n{content}"
-        excerpt = _relevant_excerpt(content, query)
-        part = f"[{label}]\n{excerpt}"
+        part = f"[{label}]\n{malagasy_excerpt(hit['content'], query)}" if malagasy_blocks(hit["content"]) \
+            else f"[{label}]\n{_trim_at_sentence(hit['content'], 600)}"
         if size + len(part) + 5 > settings.max_context_chars:
-            remaining = settings.max_context_chars - size
-            if remaining <= len(f"[{label}]\n"):
-                break
-            part = part[:remaining]
+            break
         parts.append(part)
         size += len(part) + 5
         if label not in seen:
             seen.add(label)
             sources.append((float(hit["score"]), label))
-        if size >= settings.max_context_chars:
+    return "EXTRAITS :\n" + "\n---\n".join(parts) + "\n", sources
+
+
+def _context(hits: list[dict], retriever, settings) -> tuple[str, list[tuple[float, str]]]:
+    """Contexte du LLM : passages COMPLETS (jamais coupés à 600 caractères), regroupés par page dans l'ordre du document.
+
+    Les deux meilleures pages sont complétées par leurs autres passages (une liste ou une procédure continue souvent
+    d'un passage au suivant), dans la limite de `max_context_chars`.
+    """
+    budget = settings.max_context_chars - len("EXTRAITS :\n")
+    pages: dict[tuple[str, int], list[str]] = {}
+    sources, seen, used = [], set(), 0
+    for hit in hits:
+        key = (hit["file_name"], hit["page"] if hit["page"] is not None else 0)
+        header = 0 if key in pages else len(f"[{hit['file_name']} - page {hit['page'] or '?'}]\n")
+        room = budget - used - 5 - header - 2  # 2 : « … » ajouté si le passage est coupé
+        if room <= 0:
             break
+        content = _trim_at_sentence(hit["content"].strip(), room)
+        if content in pages.setdefault(key, []):
+            continue
+        pages[key].append(content)
+        used += len(content) + 5 + header
+        label = f"{hit['file_name']} - page {hit['page'] if hit['page'] is not None else '?'}"
+        if label not in seen:
+            seen.add(label)
+            sources.append((float(hit["score"]), label))
+    page_chunks = getattr(retriever, "page_chunks", None)
+    for hit in hits[:2]:
+        key = (hit["file_name"], hit["page"] if hit["page"] is not None else 0)
+        if page_chunks is None or hit["page"] is None or key not in pages:
+            continue
+        try:
+            siblings = page_chunks(hit["file_name"], hit["page"])
+        except Exception as exc:  # noqa: BLE001 - le complément est facultatif
+            debug_trace("RAG page", reason="échec", error=str(exc)[:200])
+            continue
+        known = {c for c in pages[key]}
+        missing = [c.strip() for c in siblings if c.strip() and c.strip() not in known]
+        if missing and used + sum(len(c) + 5 for c in missing) <= budget:
+            # ordre du document : les passages de la page, tels qu'ils sont indexés
+            pages[key] = [c.strip() for c in siblings if c.strip()]
+            used += sum(len(c) + 5 for c in missing)
+    parts = [f"[{file_name} - page {page if page else '?'}]\n" + "\n".join(chunks)
+             for (file_name, page), chunks in sorted(pages.items())]
     return "EXTRAITS :\n" + "\n---\n".join(parts) + "\n", sources

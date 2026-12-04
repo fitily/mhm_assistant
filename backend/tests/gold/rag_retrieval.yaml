@@ -5,6 +5,7 @@
 
 # Pages relevées lors des essais : à confirmer dans le PDF.
 - {question: "What is a pediatric service?", lang: en, pages: [1, 5]}
+- {question: "What to do before starting a shift", lang: en, pages: [76, 86, 88]}
 - {question: "healthy food as part of good health", lang: en, pages: [10, 124]}
 
 # Passages en malagasy (pages 83 à 85, vérifiées dans la base).
