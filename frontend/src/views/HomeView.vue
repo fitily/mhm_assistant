@@ -39,7 +39,7 @@ const shortcuts = [
     title: 'Want to search any documents?',
     text: 'Find information in the MHM Quality Metrics (QM) documents and get the corresponding sources',
     question: 'What is a pediatric service?',
-    roles: ['admin', 'doctor'],
+    roles: ['doctor'],
     icon: 'doc',
   },
   {
