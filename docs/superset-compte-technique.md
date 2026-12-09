@@ -19,13 +19,14 @@ Superset → **Settings → List Roles → +**
 La liste des dashboards de la page Analytics **et** du chat iA'mbovo est lue dans Superset : il n'y a plus de liste
 à maintenir dans le code. Tout dashboard **publié** et **intégré** (dashboard > ⋯ > *Embed dashboard*) apparaît tout
 seul, avec son nom, ses catégories (tags Superset) et son contenu (graphiques). Un renommage, un ajout ou une
-suppression dans Superset est repris en ~30 secondes (la page se met à jour seule, sans rechargement ; le chat répond
+suppression dans Superset est répercuté en ~35 secondes (la page se met à jour seule, sans rechargement ; le chat répond
 d'après la même liste), sans redémarrage.
 
 - Le rôle `ambovo_backend` doit pouvoir **voir** ces dashboards (publiés, ou rôle ajouté dans leur propriété « Roles »).
-- `config/dashboards.yaml` est une surcharge facultative (clé lisible, mots-clés du chat, titre imposé), associée par UUID.
-- Si Superset est injoignable : la dernière liste connue reste affichée avec un avertissement (page et chat) ; si Superset
-  n'a jamais répondu depuis le démarrage, la liste du `dashboards.yaml` sert de repli, également signalée.
+- `config/dashboards.yaml` fournit des clés lisibles et des mots-clés du chat facultatifs, associés par UUID. Un titre
+  configuré peut personnaliser le chat ; Analytics affiche toujours le titre courant de Superset.
+- Si Superset est injoignable après une synchronisation réussie, Analytics conserve la dernière liste et l'indique.
+  Avant la première synchronisation, Analytics affiche une erreur et réessaie automatiquement ; le chat garde son repli YAML.
 - « Nouveau » = détecté depuis moins de 7 jours ; la date de détection est gardée dans `logs/dashboards_state.json`
   (variable `DASHBOARDS_STATE_FILE`). Au tout premier lancement, les dashboards existants ne sont pas « nouveaux ».
 

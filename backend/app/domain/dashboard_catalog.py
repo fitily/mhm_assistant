@@ -36,6 +36,7 @@ class Dashboard:
     tags: tuple[str, ...] = ()    # catégories : étiquettes (tags) du dashboard dans Superset
     charts: tuple[str, ...] = ()  # contenu : noms des graphiques du dashboard dans Superset
     first_seen: float | None = None  # horodatage Unix de la première détection (None : présent avant le suivi)
+    changed_on: str = ""  # horodatage de modification renvoyé par Superset
 
 
 NEW_WINDOW_DAYS = 7  # un dashboard est « nouveau » pendant 7 jours après sa première détection
@@ -56,7 +57,7 @@ class Change:
 @dataclass(frozen=True)
 class SyncInfo:
     """État de la synchronisation avec Superset (partagé par la page Analytics et le chat)."""
-    source: str = "catalog"          # "superset" : liste lue dans Superset ; "catalog" : repli sur config/dashboards.yaml
+    source: str = "catalog"          # "superset" : liste lue dans Superset ; "catalog" : repli utilisé par le chat
     synced_at: float | None = None   # dernière synchronisation réussie
     stale: bool = False              # la dernière tentative a échoué : la liste peut être obsolète
     changes: tuple[Change, ...] = () # ajouts / renommages / suppressions détectés depuis le démarrage

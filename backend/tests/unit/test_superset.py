@@ -252,6 +252,7 @@ def test_client_lists_embedded_dashboards_with_tags_and_ignores_the_rest():
     assert [(r["title"], r["uuid"], r["tags"]) for r in rows] == [
         ("AI-assistant-dashboard", UUID_A, ["Visites"]),   # UUID normalisé, tag automatique ignoré
         ("HMH_Medical_Dashboard", UUID_B, [])]
+    assert rows[0]["changed_on"] == "2026-11-27T10:00:00"
 
 
 def test_client_falls_back_to_fewer_columns_on_older_superset():
@@ -317,9 +318,10 @@ def test_rename_and_delete_in_superset_are_followed(fresh_cache, monkeypatch):
     monkeypatch.setattr(superset_service, "get_catalog", lambda: DashboardCatalog([]))
     source = FakeSource([row(1, "Ancien nom", UUID_A), row(2, "Autre", UUID_B)])
     key = sync(source)[0].key
-    source.rows = [row(1, "Nouveau nom", UUID_A)]                      # renommé + l'autre supprimé
+    source.rows = [row(1, "Nouveau nom", UUID_A, changed_on="t2")]     # renommé + l'autre supprimé
     result = sync(source)
     assert [(d.key, d.title) for d in result] == [(key, "Nouveau nom")]  # la clé ne change pas au renommage
+    assert result[0].changed_on == "t2"
     assert {(c.kind, c.title) for c in superset_service.sync_info().changes} == {
         ("renamed", "Nouveau nom"), ("removed", "Autre")}
 
@@ -355,6 +357,13 @@ def test_never_synced_falls_back_to_yaml_catalog(fresh_cache):
     result = sync(FakeSource(error=SupersetUnavailable("down")))
     assert [d.key for d in result] == ["visite", "medicale"]
     assert superset_service.sync_info().source == "catalog"
+
+
+def test_live_only_list_does_not_depend_on_yaml_fallback(fresh_cache):
+    with pytest.raises(SupersetUnavailable):
+        superset_service.list_dashboards(
+            client=FakeSource(error=SupersetUnavailable("down")), fallback=False, respect_title_overrides=False,
+        )
 
 
 def test_first_seen_survives_a_restart(fresh_cache, monkeypatch):

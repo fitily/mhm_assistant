@@ -2,26 +2,20 @@
 //
 //  - Mode réel : le catalogue et les jetons invités viennent du backend (/v1/superset/..., admin uniquement).
 //    Le navigateur ne reçoit qu'un jeton invité limité à UN dashboard et de courte durée : jamais de secret.
-//  - Mode démonstration (VITE_MOCK_AUTH=true) : trois emplacements vides, aucun appel réseau.
+//  - Mode démonstration (VITE_MOCK_AUTH=true) : aucun dashboard Superset simulé ni appel réseau.
 import { fetchDashboards, fetchDashboardSync, fetchGuestAccess, isMockAuth } from './api'
 
 export const SUPERSET_LIVE = !isMockAuth
 
-const PLACEHOLDER_DASHBOARDS = [
-  { key: 'dashboard-1', title: 'Dashboard 1', description: 'Reserved slot', available: false },
-  { key: 'dashboard-2', title: 'Dashboard 2', description: 'Reserved slot', available: false },
-  { key: 'dashboard-3', title: 'Dashboard 3', description: 'Reserved slot', available: false },
-]
-
 /** @returns {Promise<Array<{key:string,title:string,description:string,available:boolean}>>} */
 export async function listDashboards({ token } = {}) {
-  if (isMockAuth) return PLACEHOLDER_DASHBOARDS
+  if (isMockAuth) return []
   return fetchDashboards({ token })
 }
 
 /** État de la synchronisation avec Superset : la liste peut-elle être périmée ? */
 export async function getDashboardSync({ token } = {}) {
-  if (isMockAuth) return { source: 'superset', synced_at: null, stale: false, count: PLACEHOLDER_DASHBOARDS.length }
+  if (isMockAuth) return { source: 'superset', synced_at: null, stale: false, count: 0 }
   return fetchDashboardSync({ token })
 }
 

@@ -11,7 +11,7 @@ from functools import lru_cache
 import jwt
 
 from app.core.config import get_settings
-from app.core.errors import ConfigurationError
+from app.core.errors import ConfigurationError, SupersetUnavailable
 from app.core.security import Principal
 from app.domain.dashboard_catalog import Dashboard, SyncInfo, UnknownDashboard, get_catalog
 from app.infrastructure.superset.client import SupersetClient
@@ -44,12 +44,13 @@ def sync_info() -> SyncInfo:
 
 
 def list_dashboards(*, sync: bool = True, client: SupersetClient | None = None,
-                    force: bool = False) -> list[Dashboard]:
+                    force: bool = False, fallback: bool = True,
+                    respect_title_overrides: bool = True) -> list[Dashboard]:
     """Dashboards disponibles = ceux de Superset (publiés et intégrables), détectés automatiquement.
 
-    config/dashboards.yaml n'est qu'une SURCHARGE facultative, associée par UUID : clé lisible, titre imposé,
-    description, mots-clés du chat. Un dashboard supprimé dans Superset disparaît, même s'il est dans le YAML.
-    Tant que Superset n'a jamais répondu (ou avec `sync=False`), on se rabat sur le catalogue du YAML.
+    config/dashboards.yaml n'est qu'une SURCHARGE facultative, associée par UUID : clé lisible, titre, description
+    et mots-clés du chat. Un dashboard supprimé dans Superset disparaît, même s'il est dans le YAML.
+    Le repli YAML et les titres imposés peuvent être désactivés pour refléter strictement la source Superset.
     """
     overrides, error = None, None
     try:
@@ -58,9 +59,11 @@ def list_dashboards(*, sync: bool = True, client: SupersetClient | None = None,
         error = exc
     live = dashboard_sync.current(lambda: client or get_client(), force=force) if sync else None
     if live is None:
-        if overrides is None:
+        if fallback and overrides is not None:
+            return overrides
+        if error is not None and fallback:
             raise error
-        return overrides
+        raise SupersetUnavailable("La liste des dashboards Superset n'est pas encore disponible.")
 
     by_uuid = {o.uuid: o for o in overrides or []}
     order = {o.uuid: i for i, o in enumerate(overrides or [])}
@@ -69,7 +72,7 @@ def list_dashboards(*, sync: bool = True, client: SupersetClient | None = None,
         o = by_uuid.get(d.uuid)
         if o is not None:
             d = replace(d, key=o.key, description=o.description, keywords=o.keywords, fixed_title=o.fixed_title,
-                        title=o.title if o.fixed_title else d.title)
+                        title=o.title if o.fixed_title and respect_title_overrides else d.title)
         merged.append(d)
     merged.sort(key=lambda d: (order.get(d.uuid, len(order)), d.title.casefold()))
     seen: set[str] = set()

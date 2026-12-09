@@ -3,26 +3,31 @@
 # La liste des dashboards est synchronisée AUTOMATIQUEMENT avec Apache Superset (backend/app/services/dashboard_sync.py) :
 # tout dashboard publié et intégré (« Embed dashboard ») apparaît tout seul dans la page Analytics et dans le chat,
 # avec son nom, ses catégories (tags) et son contenu (graphiques) ; un renommage ou une suppression dans Superset
-# est repris en ~30 secondes, sans redémarrage. Il n'y a RIEN à ajouter ici pour un nouveau dashboard.
+# est repris en ~35 secondes, sans redémarrage. Il n'y a RIEN à ajouter ici pour un nouveau dashboard.
 #
 # Ce fichier sert seulement à personnaliser un dashboard précis (associé par son uuid) :
 #   uuid        UUID d'intégration (Superset : dashboard > ⋯ > Embed dashboard). Obligatoire. Pas un secret.
 #   key         identifiant court lisible (minuscules, chiffres, - ou _) au lieu de la clé automatique d-xxxxxxxxxxxx
-#   title       OPTIONNEL. S'il est écrit, il s'impose (le renommage dans Superset n'est alors plus repris) ;
-#               le supprimer pour suivre automatiquement le nom défini dans Superset.
+#   title       OPTIONNEL. S'il est écrit, il s'impose au chat ; Analytics suit toujours le nom de Superset.
 #   description phrase courte (affichée dans l'interface et par le chat)
 #   keywords    mots par lesquels on peut désigner ce dashboard dans le chat (optionnel, sans accent obligatoire)
 # Une entrée dont l'uuid n'existe plus (ou n'est plus publié) dans Superset est ignorée.
-# Si Superset est injoignable depuis le démarrage, ce fichier sert de liste de repli.
+# Ce fichier reste un repli pour les commandes du chat ; Analytics nécessite la liste live de Superset.
 dashboards:
-  - key: visite
-    title: Admission (visit) dashboard
-    uuid: b973604e-c78d-47ce-8fdf-876722c1aaed
-    description: Tableau de bord des visites
-    keywords: [visite, visites, visit, visits, consultation, consultations]
+  - key: diagnostic
+    title: Medical diagnostic services dashboard
+    uuid: 6e74bf04-e798-4a0d-9de1-2519737ccfe2
+    description: Tableau de bord des examens diagnostiques (échographie et analyses de laboratoire)
+    keywords: [ultrasound, labwork, laboratory, laboratoire, échongraphie, écho]
 
-  - key: medicale
-    title: Medical dashboard
-    uuid: 7893e593-7f0c-481f-8326-8e2843abe736
-    description: Tableau de bord médical
-    keywords: [medical, medicale, medicaux, medicales, health]
+  - key: child
+    title: Maternal and child health dashboard
+    uuid: 1a9c289f-9c5e-43b2-bc0e-19c0b4fff6fe
+    description: Tableau de bord des services de maternité et de pédiatrie
+    keywords: [pediatric, obstetrical, ergothérapie, ot, ergo, obstétrical]
+
+  - key: general
+    title: General medical service dashboard
+    uuid: 18531be1-53d8-4ba9-9aeb-75a8a3452277
+    description: Tableau de bord des consultations dentaires et de médecine générale
+    keywords: [dental, dentist, generalist, généraliste, dentiste]

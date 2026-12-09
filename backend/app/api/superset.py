@@ -36,13 +36,16 @@ admin_only = require_role(ROLE_ADMIN)
 def dashboards(response: Response, _: Principal = Depends(admin_only)) -> list[DashboardOut]:
     response.headers["Cache-Control"] = "no-store"  # la liste évolue : jamais servie depuis le cache du navigateur
     try:
-        items = superset_service.list_dashboards()
+        items = superset_service.list_dashboards(fallback=False, respect_title_overrides=False)
     except ConfigurationError as exc:
         log.error("Catalogue de dashboards invalide : %s", exc)
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Dashboards indisponibles.") from None
+    except SupersetUnavailable as exc:
+        log.warning("Dashboards Superset indisponibles : %s", exc)
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Dashboards indisponibles.") from None
     now = time.time()
     return [DashboardOut(key=d.key, title=d.title, description=d.description, tags=list(d.tags),
-                         charts=list(d.charts), is_new=is_new(d, now)) for d in items]
+                         charts=list(d.charts), is_new=is_new(d, now), changed_on=d.changed_on) for d in items]
 
 
 @router.get("/dashboards/sync", response_model=DashboardSyncOut)
@@ -50,9 +53,14 @@ def dashboards_sync(response: Response, _: Principal = Depends(admin_only)) -> D
     """État de la synchronisation avec Superset : permet à la page d'avertir si la liste peut être périmée."""
     response.headers["Cache-Control"] = "no-store"
     try:
-        items = superset_service.list_dashboards()  # relit Superset si la liste en cache est trop ancienne
+        items = superset_service.list_dashboards(  # relit Superset si la liste en cache est trop ancienne
+            fallback=False, respect_title_overrides=False,
+        )
     except ConfigurationError as exc:
         log.error("Catalogue de dashboards invalide : %s", exc)
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Dashboards indisponibles.") from None
+    except SupersetUnavailable as exc:
+        log.warning("Dashboards Superset indisponibles : %s", exc)
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Dashboards indisponibles.") from None
     info = superset_service.sync_info()
     return DashboardSyncOut(source=info.source, synced_at=int(info.synced_at) if info.synced_at else None,

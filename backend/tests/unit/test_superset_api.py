@@ -13,8 +13,8 @@ UUID_A = "b973604e-c78d-47ce-8fdf-876722c1aaed"
 
 
 class StubClient:
-    def __init__(self, token="GUEST", error=None):
-        self.token, self.error, self.calls = token, error, []
+    def __init__(self, token="GUEST", error=None, dashboards=None):
+        self.token, self.error, self.dashboards, self.calls = token, error, dashboards, []
 
     def guest_token(self, uuid, **kw):
         self.calls.append((uuid, kw))
@@ -22,8 +22,15 @@ class StubClient:
             raise self.error
         return self.token
 
-    def list_embedded_dashboards(self):  # pas de synchronisation dans ces tests : repli sur le YAML
+    def list_embedded_dashboards(self):
+        if self.error:
+            raise self.error
+        if self.dashboards is not None:
+            return self.dashboards
         raise SupersetUnavailable("test")
+
+    def chart_names(self, dashboard_id):
+        return []
 
 
 @pytest.fixture(autouse=True)
@@ -82,12 +89,26 @@ def test_doctor_gets_403_and_superset_is_never_called(api, monkeypatch, method, 
 
 
 # ----- Catalogue -----------------------------------------------------------------------------
-def test_admin_lists_catalog_without_uuid(api):
+def test_admin_lists_live_superset_dashboards_without_uuid(api, monkeypatch):
+    stub = StubClient(dashboards=[{
+        "id": 1, "uuid": UUID_A, "title": "Renamed in Superset", "published": True,
+        "changed_on": "2026-12-07T10:00:00", "tags": [],
+    }])
+    use_client(monkeypatch, stub)
     r = api.get("/v1/superset/dashboards", headers=bearer("admin"))
     assert r.status_code == 200
     data = r.json()
-    assert {d["key"] for d in data} >= {"visite", "medicale"}
+    assert {d["key"] for d in data} == {"visite"}
+    assert data[0]["title"] == "Renamed in Superset"
+    assert data[0]["changed_on"] == "2026-12-07T10:00:00"
     assert UUID_A not in r.text  # l'UUID n'est donné qu'avec un jeton
+
+
+def test_admin_dashboard_list_does_not_fall_back_to_yaml(api, monkeypatch):
+    use_client(monkeypatch, StubClient())
+    r = api.get("/v1/superset/dashboards", headers=bearer("admin"))
+    assert r.status_code == 503
+    assert "visite" not in r.text and "medicale" not in r.text
 
 
 # ----- Jeton invité --------------------------------------------------------------------------

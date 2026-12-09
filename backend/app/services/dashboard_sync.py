@@ -112,6 +112,7 @@ def _build(client: SupersetClient, rows: list[dict], now: float) -> list[Dashboa
         fresh.append(Dashboard(
             key=auto_key(uuid), title=row["title"], uuid=uuid,
             tags=tuple(row.get("tags") or ()), charts=_charts_of(client, row, now),
+            changed_on=str(row.get("changed_on") or ""),
         ))
     return fresh
 

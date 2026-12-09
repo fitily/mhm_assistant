@@ -29,7 +29,7 @@ const listError = ref('')
 const viewport = ref(null)
 
 // Synchronisation avec Superset : la liste est relue toute seule (ajout, renommage, suppression de dashboards).
-const SYNC_INTERVAL_MS = 30_000
+const SYNC_INTERVAL_MS = 35_000
 const sync = ref({ source: 'superset', synced_at: null, stale: false })
 const syncWarning = computed(() => {
   if (!sync.value.stale) return ''
@@ -60,6 +60,12 @@ const embed = useSupersetEmbed({ getToken: () => auth.token, onUnauthorized: () 
 const urlKey = computed(() => (typeof route.query.d === 'string' ? route.query.d : null))
 const selectedKey = computed(() => dash.current)
 const selected = computed(() => dashboards.value.find((d) => d.key === dash.current) || null)
+const selectedRevision = computed(() => {
+  const dashboard = selected.value
+  return dashboard
+    ? { key: dashboard.key, details: JSON.stringify([dashboard.changed_on, dashboard.title, dashboard.tags, dashboard.charts]) }
+    : null
+})
 
 const viewportState = computed(() => {
   if (listState.value !== 'ready') return listState.value
@@ -102,7 +108,11 @@ async function loadSync() {
 
 // Relecture silencieuse (sans écran de chargement) : nouveaux dashboards, noms modifiés, dashboards supprimés.
 async function refreshList() {
-  if (!SUPERSET_LIVE || listState.value !== 'ready' || document.hidden) return
+  if (!SUPERSET_LIVE || document.hidden) return
+  if (listState.value !== 'ready') {
+    await load()
+    return
+  }
   try {
     dashboards.value = await listDashboards({ token: auth.token })
     await loadSync()
@@ -152,6 +162,9 @@ function initSelection() {
 watch([() => dash.current, listState], () => {
   if (listState.value !== 'ready') return
   showSelected()
+})
+watch(selectedRevision, (current, previous) => {
+  if (current && previous && current.key === previous.key && current.details !== previous.details) showSelected()
 })
 watch(
   () => dash.current,

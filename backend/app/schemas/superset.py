@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 class DashboardOut(BaseModel):
     key: str
     title: str
+    changed_on: str = ""
     description: str = ""
     available: bool = True
     tags: list[str] = []      # catégories (tags Superset)
