@@ -2,7 +2,11 @@ import pytest
 
 from app.domain.sql.validator import validate_sql
 
-VIEWS = {("analytics", "v_admissions"), ("analytics", "v_patients")}
+VIEWS = {
+    ("analytics", "v_admissions"),
+    ("analytics", "v_patients"),
+    ("analytics", "fact_obstetricals"),
+}
 
 
 def test_accepts_select_and_adds_limit():
@@ -15,8 +19,11 @@ def test_unqualified_view_gets_its_schema():
     assert "analytics.v_admissions" in sql
 
 
-def test_count_distinct_on_patient_key_is_allowed():
+def test_count_distinct_on_patient_identifiers_is_allowed():
     validate_sql("SELECT COUNT(DISTINCT patient_key) AS n FROM analytics.v_admissions", VIEWS)
+    validate_sql(
+        "SELECT COUNT(DISTINCT patient_id) AS n FROM analytics.fact_obstetricals", VIEWS
+    )
 
 
 def test_large_limit_is_capped():
@@ -46,6 +53,7 @@ def test_filter_values_must_be_bound(sql):
     "SELECT 1; DROP TABLE x",
     "SELECT * FROM analytics.v_patients",
     "SELECT patient_key FROM analytics.v_patients",
+    "SELECT patient_id FROM analytics.fact_obstetricals",
     "SELECT name FROM public.patients",
     "SELECT COUNT(*) FROM public.patients",
     "SELECT pg_sleep(10)",

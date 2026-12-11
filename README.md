@@ -32,7 +32,7 @@ make install
 make test                       # tests unitaires et intégration documentaire locale
 ```
 1. **Adapter puis créer les vues** : ouvrir `data/analytics/views/*.sql`, vérifier les noms de colonnes avec `\d patients` dans `psql`, puis `make views` (ajouter `ADMIN_USER` et `ADMIN_PASSWORD` dans `.env`).
-2. `make validate` : compare `config/data_dictionary.yaml` avec les vraies vues.
+2. `make validate` : compare `config/data_dictionary.yaml` avec les vraies vues. Redémarrer le backend après toute modification du dictionnaire ou des métriques : ces fichiers sont mis en cache par processus.
 3. `make chat` : tester dans le terminal (Ollama doit tourner).
 4. `make run` : lancer l'API sur http://localhost:8000 (documentation interactive : `/docs`).
 5. `make ingest` : indexer les PDF placés dans `data/documents/` avec LlamaIndex (table `data_documents_kb`) ; `make ingest-reset` repart de zéro.

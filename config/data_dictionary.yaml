@@ -1,123 +1,297 @@
+
 # Liste blanche (allowlist) des vues que le chatbot a le droit d'interroger.
-# Le LLM ne voit JAMAIS les 220 tables de production, seulement ces vues.
-# Les colonnes sont lues dans PostgreSQL ; ici on ajoute seulement leur description.
+# Le LLM ne voit JAMAIS les 220 tables de production, mais uniquement ces vues.
+# Les colonnes sont lues directement dans PostgreSQL ; ici, on ajoute uniquement
+# leurs descriptions et les règles métier associées.
 
-data_freshness:            # sert à refuser une période hors des données (évite un « 0 » trompeur)
-  view: analytics.v_visits
-  column: visit_date
-
-fragile_columns:           # colonnes peu fiables : une note est ajoutée à la réponse
-  outcome: >
-    La colonne outcome est mal renseignée (souvent vide après juin 2026).
-    « Guéri » n'est pas défini : ne pas en tirer de statistique fiable.
+data_freshness:            # Agrège la couverture des données de toutes les vues métier.
+  view: analytics.v_data_freshness
+  min_column: min_date
+  max_column: max_date
 
 views:
-  analytics.v_visits:
+  analytics.fact_obstetricals:
     default: true
     description: >
-      Une ligne = une admission = une visite d'un patient. COUNT(*) compte les visites.
-    keywords: [admission, admissions, visite, visites, visit, hospitalisation, venues]
-    date_column: visit_date
+      Une ligne correspond à une consultation en obstétrique.
+      Cette vue concerne les consultations obstétricales.
+    keywords:
+      - obstetricals
+      - obstetrical
+      - obstetrics
+      - obstetric
+      - obstétrique
+      - obstétrical
+      - obstétricale
+      - mère
+      - maternité
+      - maternal health
+    date_column: created_at
     columns:
-      visit_key: Identifiant de l'admission.
-      patient_key: Identifiant anonymisé du patient (uniquement dans COUNT(DISTINCT patient_key)).
-      visit_date: Date de l'admission (created_at de la table admissions, fuseau Madagascar).
-      category: Catégorie de l'admission ("Non renseigné" si absente).
+      obstetrical_id: Identifiant de la consultation obstétricale.
+      patient_id: >
+        Identifiant interne ou anonymisé du patient, utilisable uniquement
+        pour les opérations de comptage autorisées (COUNT).
+        Ne jamais afficher cet identifiant ni l'utiliser pour produire
+        des informations permettant d'identifier un patient.
+      created_at: >
+        Date de la consultation obstétricale, correspondant à la valeur
+        created_at de la source, selon le fuseau horaire
+        de Madagascar (Indian/Antananarivo).
       gender: >
-        Sexe du patient. Valeurs exactes : 'M' (masculin), 'F' (féminin), 'Non renseigné'.
-        Hommes, garçons, men, boys, masculin, male = 'M' ;
+        Sexe du patient. Valeurs exactes disponibles : 'M' (masculin),
+        'F' (féminin) ou NULL (valeur SQL manquante).
+        Interprétation des demandes en langage naturel :
+        hommes, garçons, men, boys, masculin, male = 'M' ;
         femmes, filles, women, girls, féminin, female = 'F'.
-        Filtrer avec l'égalité (gender = 'F'), jamais avec ILIKE ni une valeur traduite.
-      age_group: >
-        Tranche d'âge. Valeurs exactes : '0-5', '6-11', '12-17', '18-23', '24-29', '30-35',
-        '36-41', '42-46', '47-52', '53-58', '59-64', '65-70', '70+', 'Non renseigné'.
-      district: District du patient.
-      commune: Commune du patient.
-    answer_note: ""
+        Règle SQL impérative : filtrer exclusivement par égalité stricte
+        (gender = 'F' ou gender = 'M').
+        Ne jamais utiliser ILIKE ni des valeurs traduites pour filtrer
+        cette colonne.
 
-  analytics.v_patients_masked:
+  analytics.fact_pediatrics:
+    default: true
     description: >
-      Une ligne = un patient dont la fiche n'est pas supprimée (deleted = 0).
-      L'âge est calculé à la date du jour : il change chaque année avec l'anniversaire du patient.
-      Pour l'âge au moment d'une visite, d'une consultation, d'un diagnostic ou d'une sortie,
-      utiliser age_group des vues correspondantes.
-    keywords: [patient, patients, fiche, fiches, dossier, dossiers, âge, age, moyenne d'âge, female, male, girls, boys, women, men, children, age]
-    date_column: registered_at
+      Une ligne correspond à une consultation en pédiatrie.
+      Cette vue concerne les consultations pédiatriques destinées
+      aux enfants et aux nourrissons.
+    keywords:
+      - pediatric
+      - pediatrics
+      - paediatric
+      - paediatrics
+      - pédiatrie
+      - pédiatrique
+      - pédiatriques
+      - enfants
+      - enfant
+      - child
+      - children
+      - infant
+      - infants
+      - nourrisson
+      - nourrissons
+    date_column: created_at
     columns:
-      patient_key: Identifiant anonymisé du patient.
-      registered_at: Date de création de la fiche patient.
+      pediatric_id: Identifiant de la consultation pédiatrique.
+      patient_id: >
+        Identifiant interne ou anonymisé du patient, utilisable uniquement
+        pour les opérations de comptage autorisées (COUNT).
+        Ne jamais afficher cet identifiant ni l'utiliser pour produire
+        des informations permettant d'identifier un patient.
+      created_at: >
+        Date de la consultation pédiatrique, correspondant à la valeur
+        created_at de la source, selon le fuseau horaire
+        de Madagascar (Indian/Antananarivo).
       gender: >
-        Sexe du patient. Valeurs exactes : 'M' (masculin), 'F' (féminin), 'Non renseigné'.
-        Hommes, garçons, men, boys, masculin, male = 'M' ;
+        Sexe du patient. Valeurs exactes disponibles : 'M' (masculin),
+        'F' (féminin) ou NULL (valeur SQL manquante).
+        Interprétation des demandes en langage naturel :
+        hommes, garçons, men, boys, masculin, male = 'M' ;
         femmes, filles, women, girls, féminin, female = 'F'.
-        Filtrer avec l'égalité (gender = 'F'), jamais avec ILIKE ni une valeur traduite.
-      age: Âge ACTUEL du patient en années complètes (entier, calculé à la date du jour). Vide si la date de naissance est absente ou invalide (négative ou supérieure à 120 ans).
-      age_group: >
-        Tranche d'âge. Valeurs exactes : '0-5', '6-11', '12-17', '18-23', '24-29', '30-35',
-        '36-41', '42-46', '47-52', '53-58', '59-64', '65-70', '70+', 'Non renseigné'.
-      district: District du patient.
-      commune: Commune du patient.
+        Règle SQL impérative : filtrer exclusivement par égalité stricte
+        (gender = 'F' ou gender = 'M').
+        Ne jamais utiliser ILIKE ni des valeurs traduites pour filtrer
+        cette colonne.
 
-  analytics.v_generalist_consultations:
+  analytics.fact_generalists:
     description: >
-      Une ligne = une consultation de médecine générale. Les autres types de consultation
-      (dentaire, interne, externe, pédiatrique) ne sont pas dans cette vue.
-    keywords: [consultation, consultations, généraliste]
-    date_column: consultation_date
+      Une ligne correspond à une consultation de médecine générale.
+      Cette vue concerne exclusivement les consultations réalisées
+      dans le service de médecine générale.
+      Les autres types de consultation, notamment les consultations
+      dentaires, internes, externes et pédiatriques, ne sont pas inclus
+      dans cette vue.
+    keywords:
+      - consultation
+      - consultations
+      - généraliste
+      - généralistes
+      - médecine générale
+      - médecin généraliste
+      - generalist
+      - generalists
+      - general practice
+      - general practitioner
+      - GP
+    date_column: created_at
     columns:
-      consultation_key: Identifiant de la consultation.
-      patient_key: Identifiant anonymisé du patient.
-      consultation_date: Date de la consultation.
+      generalist_id: Identifiant de la consultation de médecine générale.
+      patient_id: >
+        Identifiant interne ou anonymisé du patient, utilisable uniquement
+        pour les opérations de comptage autorisées (COUNT).
+        Ne jamais afficher cet identifiant ni l'utiliser pour produire
+        des informations permettant d'identifier un patient.
+      created_at: Date de la consultation de médecine générale.
       gender: >
-        Sexe du patient. Valeurs exactes : 'M' (masculin), 'F' (féminin), 'Non renseigné'.
-        Hommes, garçons, men, boys, masculin, male = 'M' ;
+        Sexe du patient. Valeurs exactes disponibles : 'M' (masculin),
+        'F' (féminin) et NULL (valeur SQL manquante).
+        Interprétation des demandes en langage naturel :
+        hommes, garçons, men, boys, masculin, male = 'M' ;
         femmes, filles, women, girls, féminin, female = 'F'.
-        Filtrer avec l'égalité (gender = 'F'), jamais avec ILIKE ni une valeur traduite.
-      age_group: >
-        Tranche d'âge. Valeurs exactes : '0-5', '6-11', '12-17', '18-23', '24-29', '30-35',
-        '36-41', '42-46', '47-52', '53-58', '59-64', '65-70', '70+', 'Non renseigné'.
-      district: District du patient.
-      commune: Commune du patient.
-      outcome: Issue de la consultation (peu fiable, voir fragile_columns).
+        Règle SQL impérative : filtrer exclusivement par égalité stricte
+        (gender = 'F' ou gender = 'M').
+        Ne jamais utiliser ILIKE ni des valeurs traduites pour filtrer
+        cette colonne.
+        Pour rechercher les valeurs manquantes, utiliser IS NULL.
 
-  analytics.v_diagnoses:
+  analytics.fact_o_t:
+    default: true
     description: >
-      Une ligne = un diagnostic posé. Une visite peut avoir plusieurs diagnostics :
-      COUNT(*) compte des diagnostics, pas des patients.
-    keywords: [diagnostic, diagnostics, maladie, maladies, pathologie, pathologies, cim, icd10, international code, code international]
-    date_column: diagnosis_date
+      Une ligne correspond à une consultation d'ergothérapie.
+      Cette vue concerne les consultations et les prestations
+      du service d'ergothérapie (occupational therapy).
+    keywords:
+      - ot
+      - o_t
+      - ergo
+      - ergothérapie
+      - ergothérapeute
+      - occupational therapy
+      - occupational therapist
+    date_column: created_at
     columns:
-      diagnosis_key: Identifiant du diagnostic.
-      patient_key: Identifiant anonymisé du patient.
-      diagnosis_date: Date du diagnostic.
-      diagnosis_label: Libellé du diagnostic ("Non renseigné" si absent).
-      icd10_code: Code CIM-10 (vide si non renseigné).
+      o_t_id: Identifiant de la consultation d'ergothérapie.
+      patient_id: >
+        Identifiant interne ou anonymisé du patient, utilisable uniquement
+        pour les opérations de comptage autorisées (COUNT).
+        Ne jamais afficher cet identifiant ni l'utiliser pour produire
+        des informations permettant d'identifier un patient.
+      created_at: >
+        Date de la consultation d'ergothérapie, correspondant à la valeur
+        created_at de la source, selon le fuseau horaire
+        de Madagascar (Indian/Antananarivo).
       gender: >
-        Sexe du patient. Valeurs exactes : 'M' (masculin), 'F' (féminin), 'Non renseigné'.
-        Hommes, garçons, men, boys, masculin, male = 'M' ;
+        Sexe du patient. Valeurs exactes disponibles : 'M' (masculin),
+        'F' (féminin) ou NULL (valeur SQL manquante).
+        Interprétation des demandes en langage naturel :
+        hommes, garçons, men, boys, masculin, male = 'M' ;
         femmes, filles, women, girls, féminin, female = 'F'.
-        Filtrer avec l'égalité (gender = 'F'), jamais avec ILIKE ni une valeur traduite.
-      age_group: >
-        Tranche d'âge. Valeurs exactes : '0-5', '6-11', '12-17', '18-23', '24-29', '30-35',
-        '36-41', '42-46', '47-52', '53-58', '59-64', '65-70', '70+', 'Non renseigné'.
-      district: District du patient.
+        Règle SQL impérative : filtrer exclusivement par égalité stricte
+        (gender = 'F' ou gender = 'M').
+        Ne jamais utiliser ILIKE ni des valeurs traduites pour filtrer
+        cette colonne.
 
-  analytics.v_discharges:
+  analytics.fact_ultrasounds:
+    default: true
     description: >
-      Une ligne = une sortie (dismissal). patient_dead = true si le patient est décédé,
-      false s'il est vivant, NULL si inconnu. La colonne patient_dead fait foi pour la mortalité.
-    keywords: [décès, deces, décédé, mortalité, mortalite, sortie, sorties, mort, deaths]
-    date_column: discharge_date
+      Une ligne correspond à une consultation ou à une prestation
+      du service d'échographie.
+      Cette vue concerne les examens échographiques.
+    keywords:
+      - échographie
+      - échographies
+      - échographique
+      - écho
+      - ultrasound
+      - ultrasounds
+      - ultrasonography
+      - sonography
+      - ultrasound examination
+    date_column: created_at
     columns:
-      discharge_key: Identifiant de la sortie.
-      patient_key: Identifiant anonymisé du patient.
-      discharge_date: Date de la sortie.
-      patient_dead: Vrai si le patient est décédé, faux si vivant, vide si inconnu.
+      ultrasound_id: Identifiant de la consultation ou de la prestation d'échographie.
+      patient_id: >
+        Identifiant interne ou anonymisé du patient, utilisable uniquement
+        pour les opérations de comptage autorisées (COUNT).
+        Ne jamais afficher cet identifiant ni l'utiliser pour produire
+        des informations permettant d'identifier un patient.
+      created_at: >
+        Date de la consultation ou de la prestation échographique,
+        correspondant à la valeur created_at de la source,
+        selon le fuseau horaire de Madagascar (Indian/Antananarivo).
       gender: >
-        Sexe du patient. Valeurs exactes : 'M' (masculin), 'F' (féminin), 'Non renseigné'.
-        Hommes, garçons, men, boys, masculin, male = 'M' ;
+        Sexe du patient. Valeurs exactes disponibles : 'M' (masculin),
+        'F' (féminin) ou NULL (valeur SQL manquante).
+        Interprétation des demandes en langage naturel :
+        hommes, garçons, men, boys, masculin, male = 'M' ;
         femmes, filles, women, girls, féminin, female = 'F'.
-        Filtrer avec l'égalité (gender = 'F'), jamais avec ILIKE ni une valeur traduite.
-      age_group: >
-        Tranche d'âge. Valeurs exactes : '0-5', '6-11', '12-17', '18-23', '24-29', '30-35',
-        '36-41', '42-46', '47-52', '53-58', '59-64', '65-70', '70+', 'Non renseigné'.
+        Règle SQL impérative : filtrer exclusivement par égalité stricte
+        (gender = 'F' ou gender = 'M').
+        Ne jamais utiliser ILIKE ni des valeurs traduites pour filtrer
+        cette colonne.
+
+  analytics.fact_dentists:
+    description: >
+      Une ligne correspond à une consultation dentaire.
+      Cette vue concerne les consultations et les prestations
+      du service de soins dentaires.
+    keywords:
+      - dentist
+      - dentists
+      - dental
+      - dentistry
+      - dentaire
+      - dentaires
+      - dentiste
+      - dentistes
+      - consultation dentaire
+      - consultations dentaires
+      - dental consultation
+      - dental consultations
+      - dents
+      - dent
+      - teeth
+      - tooth
+    date_column: created_at
+    columns:
+      dentist_id: Identifiant de la consultation dentaire.
+      patient_id: >
+        Identifiant interne ou anonymisé du patient, utilisable uniquement
+        pour les opérations de comptage autorisées (COUNT).
+        Ne jamais afficher cet identifiant ni l'utiliser pour produire
+        des informations permettant d'identifier un patient.
+      created_at: Date de la consultation dentaire.
+      gender: >
+        Sexe du patient. Valeurs exactes disponibles : 'M' (masculin),
+        'F' (féminin) et NULL (valeur SQL manquante).
+        Interprétation des demandes en langage naturel :
+        hommes, garçons, men, boys, masculin, male = 'M' ;
+        femmes, filles, women, girls, féminin, female = 'F'.
+        Règle SQL impérative : filtrer exclusivement par égalité stricte
+        (gender = 'F' ou gender = 'M').
+        Ne jamais utiliser ILIKE ni des valeurs traduites pour filtrer
+        cette colonne.
+        Pour rechercher les valeurs manquantes, utiliser IS NULL.
+
+  analytics.fact_labworks:
+    description: >
+      Une ligne correspond à un enregistrement du service de laboratoire.
+      Cette vue concerne les activités et les prestations de laboratoire,
+      notamment les analyses et les examens de laboratoire.
+    keywords:
+      - lab
+      - labs
+      - laboratory
+      - laboratories
+      - labwork
+      - labworks
+      - laboratory work
+      - laboratoire
+      - laboratoires
+      - analyse de laboratoire
+      - analyses de laboratoire
+      - analyse médicale
+      - analyses médicales
+      - examen de laboratoire
+      - examens de laboratoire
+    date_column: created_at
+    columns:
+      labwork_id: Identifiant de l'enregistrement du laboratoire.
+      patient_id: >
+        Identifiant interne ou anonymisé du patient, utilisable uniquement
+        pour les opérations de comptage autorisées (COUNT).
+        Ne jamais afficher cet identifiant ni l'utiliser pour produire
+        des informations permettant d'identifier un patient.
+      created_at: Date de l'enregistrement du service de laboratoire.
+      gender: >
+        Sexe du patient. Valeurs exactes disponibles : 'M' (masculin),
+        'F' (féminin) et NULL (valeur SQL manquante).
+        Interprétation des demandes en langage naturel :
+        hommes, garçons, men, boys, masculin, male = 'M' ;
+        femmes, filles, women, girls, féminin, female = 'F'.
+        Règle SQL impérative : filtrer exclusivement par égalité stricte
+        (gender = 'F' ou gender = 'M').
+        Ne jamais utiliser ILIKE ni des valeurs traduites pour filtrer
+        cette colonne.
+        Pour rechercher les valeurs manquantes, utiliser IS NULL.

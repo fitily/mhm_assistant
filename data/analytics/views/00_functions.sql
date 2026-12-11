@@ -1,6 +1,15 @@
 -- Schéma analytics : la seule porte d'entrée du chatbot vers les données.
 CREATE SCHEMA IF NOT EXISTS analytics;
 
+CREATE OR REPLACE FUNCTION analytics.norm_gender(g text)
+RETURNS text LANGUAGE sql IMMUTABLE AS $$
+  SELECT CASE
+    WHEN upper(btrim(g)) IN ('M', 'MALE', 'HOMME', 'MASCULIN') THEN 'M'
+    WHEN upper(btrim(g)) IN ('F', 'FEMALE', 'FEMME', 'FEMININ', 'FÉMININ') THEN 'F'
+    ELSE NULL
+  END
+$$;
+
 -- Tranche d'âge (13 tranches officielles, voir config/metrics.yaml)
 CREATE OR REPLACE FUNCTION analytics.age_group_label(age_years integer)
 RETURNS text LANGUAGE sql IMMUTABLE AS $$

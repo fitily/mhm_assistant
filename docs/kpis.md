@@ -1,14 +1,15 @@
-# Indicateurs clés (page Analytics, admin)
+# Indicateurs clés (page Analytics, administrateur)
 
-| Tuile | Définition | Source |
+| Tuile | Calcul | Source |
 |---|---|---|
-| New patients | Fiches patients créées sur les 7 derniers jours, aujourd'hui inclus (0 s'il n'y en a aucune) | `analytics.v_patients_masked.registered_at` |
-| Admissions | Visites (admissions) des 7 derniers jours, aujourd'hui inclus | `analytics.v_visits.visit_date` |
-| Visits last month | Visites du dernier mois **complet des données** + évolution face au mois précédent | `analytics.v_visits.visit_date` |
+| Obstetrical Consultations (Last 7 Days) | Nombre de consultations des 7 derniers jours, aujourd'hui inclus | `analytics.fact_obstetricals.created_at` |
+| Dental Consultations (Last 7 Days) | Nombre de consultations des 7 derniers jours, aujourd'hui inclus | `analytics.fact_dentists.created_at` |
+| Pediatric Consultations (Last Complete Month) | Nombre du dernier mois complet et évolution face au mois précédent | `analytics.fact_pediatrics.created_at` |
 
-- Configuration : `config/kpis.yaml` (aucun SQL : une vue + une colonne de date du dictionnaire ; le code écrit `SELECT COUNT(*)`).
-- Route : `GET /v1/kpis` (admin ; médecin 403). Cache 5 minutes, renouvelé à minuit.
-- « 7 derniers jours » suit la date du jour ; si les données sont plus anciennes, la tuile affiche 0 et la dernière date disponible.
-- « Dernier mois complet » suit la **dernière date des données** (septembre incomplet → août).
-- Un indicateur en panne s'affiche « Unavailable » sans bloquer les autres (jamais un faux 0).
-- Contrôle sur la vraie base : `python scripts/check_kpis.py` (utiliser le venv du projet, depuis la racine).
+`config/kpis.yaml` référence uniquement une vue approuvée et sa colonne de date; le
+backend génère les requêtes `COUNT(*)` et lie les bornes temporelles. Le mois de référence
+est déterminé par la dernière date de la vue propre à chaque indicateur.
+
+La route `GET /v1/kpis` reste réservée au rôle `admin` (médecin : 403). Les valeurs sont
+mises en cache cinq minutes, sans mise en cache d'une réponse partiellement en erreur.
+Une tuile indisponible ne bloque pas les autres et ne s'affiche jamais comme un faux zéro.

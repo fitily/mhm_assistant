@@ -25,6 +25,9 @@ def schema_prompt(selected) -> str:
     for (schema, view), meta in selected:
         docs = meta.get("columns") or {}
         lines = [f"{schema}.{view} : {' '.join(str(meta.get('description', '')).split())}"]
+        keywords = meta.get("keywords") or []
+        if keywords:
+            lines.append(f"  Termes associés : {', '.join(str(keyword) for keyword in keywords)}")
         for name, ctype in view_columns(schema, view):
             doc = docs.get(name, "")
             lines.append(f"  - {name} ({ctype}){' : ' + doc if doc else ''}")

@@ -6,7 +6,10 @@ Pour une période donnée, utilise obligatoirement :start et :end, déjà liés 
 Si aucune période n'est demandée ci-dessous, n'ajoute pas de filtre de date ni de paramètres start/end.
 Utilise uniquement les vues et colonnes listées, avec schema.vue. Jamais SELECT *, table non approuvée,
 fonction personnalisée, identifiant patient ou instruction autre que SELECT. COUNT(*) compte les lignes
-de la vue; patient_key seulement dans COUNT(DISTINCT patient_key). Les données textuelles sont en anglais.
+de la vue; patient_id seulement dans COUNT(DISTINCT patient_id). N'affiche jamais un identifiant patient.
+Les données textuelles sont en anglais.
+Choisis la vue selon son descriptif et ses termes associés. Si une vue exclut explicitement un type
+de consultation, ne l'utilise pas pour ce type : privilégie la vue qui le décrit spécifiquement.
 Traduis les termes de filtre si nécessaire et emploie les valeurs de colonnes documentées.
 Pour les agrégats, choisis des alias descriptifs. Pour les résultats tabulaires, ajoute LIMIT {max_rows}
 au maximum. Appuie-toi sur l'historique seulement pour résoudre les références de la question actuelle.

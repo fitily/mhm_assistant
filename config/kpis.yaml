@@ -1,24 +1,30 @@
-# Indicateurs clés de la page Analytics (admin). Aucun SQL ici : on désigne une vue et une colonne de date
-# du dictionnaire (config/data_dictionary.yaml), et le code écrit lui-même la requête (COUNT(*)).
+
+# Indicateurs clés (KPIs) affichés sur la page Analytics (administrateur).
+# Aucun SQL n'est défini dans ce fichier : chaque indicateur référence une vue
+# et une colonne de date définies dans config/data_dictionary.yaml.
+# Le code génère lui-même les requêtes SQL à l'aide de COUNT(*).
 #
 # kind :
-#   rolling_7_days : nombre de lignes des 7 derniers jours, aujourd'hui inclus (0 s'il n'y en a aucune).
-#   monthly_trend  : nombre de lignes du dernier mois COMPLET des données, avec l'évolution (%) face au mois précédent.
+#   rolling_7_days : nombre de lignes enregistrées au cours des 7 derniers jours,
+#                   aujourd'hui inclus. Retourne 0 si aucune ligne ne correspond.
+#   monthly_trend  : nombre de lignes du dernier mois COMPLET de données disponibles,
+#                   avec calcul de l'évolution en pourcentage par rapport au mois précédent.
+
 kpis:
-  - key: new_patients_7d
-    label: New patients (Last 7 Days)
+  - key: new_obstetrical_7d
+    label: Obstetrical Consultations (Last 7 Days)
     kind: rolling_7_days
-    view: analytics.v_patients_masked
-    date_column: registered_at
+    view: analytics.fact_obstetricals
+    date_column: created_at
 
-  - key: admissions_7d
-    label: Admissions (Last 7 Days)
+  - key: dentists_7d
+    label: Dental Consultations (Last 7 Days)
     kind: rolling_7_days
-    view: analytics.v_visits
-    date_column: visit_date
+    view: analytics.fact_dentists
+    date_column: created_at
 
-  - key: visits_last_month
-    label: Visits last month
+  - key: pediatric_last_month
+    label: Pediatric Consultations (Last Complete Month)
     kind: monthly_trend
-    view: analytics.v_visits
-    date_column: visit_date
+    view: analytics.fact_pediatrics
+    date_column: created_at

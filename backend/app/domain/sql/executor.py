@@ -35,14 +35,21 @@ def data_range() -> tuple[dt.date, dt.date] | None:
         return None
     if time.monotonic() - float(_RANGE_CACHE["t"]) < 300 and _RANGE_CACHE["value"]:
         return _RANGE_CACHE["value"]  # type: ignore[return-value]
-    schema, _, view = str(cfg["view"]).partition(".")
-    column = str(cfg["column"])
-    if not (schema.isidentifier() and view.isidentifier() and column.isidentifier()):
+    schema, _, view = str(cfg.get("view", "")).partition(".")
+    min_column = str(cfg.get("min_column") or cfg.get("column") or "")
+    max_column = str(cfg.get("max_column") or cfg.get("column") or "")
+    if not (schema.isidentifier() and view.isidentifier()
+            and min_column.isidentifier() and max_column.isidentifier()):
         raise ConfigurationError("data_freshness du dictionnaire invalide.")
-    if column.casefold() not in {n.casefold() for n, _ in db.view_columns(schema, view)}:
-        raise ConfigurationError(f"La colonne de fraîcheur {schema}.{view}.{column} n'existe pas.")
+    available = {name.casefold() for name, _ in db.view_columns(schema, view)}
+    if min_column.casefold() not in available or max_column.casefold() not in available:
+        raise ConfigurationError(
+            f"Les colonnes de fraîcheur {schema}.{view}.{min_column}/{max_column} n'existent pas."
+        )
     try:
-        _, rows, _ = db.query(f"SELECT min({column}), max({column}) FROM {schema}.{view}")
+        _, rows, _ = db.query(
+            f"SELECT min({min_column}), max({max_column}) FROM {schema}.{view}"
+        )
     except SQLAlchemyError as exc:
         raise QueryError("Impossible de vérifier la couverture des données.",
                          stage="fraîcheur des données", details=db.message(exc)) from exc

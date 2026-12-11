@@ -10,22 +10,20 @@ from app.domain.sql.validator import validate_sql
 from app.infrastructure.db import analytics as db
 
 EXAMPLES = (
-    ("Combien de patients chez MHM ?",
-     "SELECT COUNT(*) AS total_patients FROM analytics.v_patients_masked", {}),
-    ("Admissions par tranche d'âge en 2026",
-     "SELECT age_group, COUNT(*) AS admissions FROM analytics.v_visits "
-     "WHERE visit_date >= :start AND visit_date < :end GROUP BY age_group "
-     "ORDER BY CASE age_group WHEN '0-5' THEN 1 WHEN '6-11' THEN 2 "
-     "WHEN '12-17' THEN 3 WHEN '18-23' THEN 4 WHEN '24-29' THEN 5 "
-     "WHEN '30-35' THEN 6 WHEN '36-41' THEN 7 WHEN '42-46' THEN 8 "
-     "WHEN '47-52' THEN 9 WHEN '53-58' THEN 10 WHEN '59-64' THEN 11 "
-     "WHEN '65-70' THEN 12 WHEN '70+' THEN 13 ELSE 14 END",
+    ("Combien de consultations obstétricales chez MHM ?",
+     "SELECT COUNT(*) AS total_obstetrical_consultations FROM analytics.fact_obstetricals", {}),
+    ("Combien de consultations dentaires chez MHM ?",
+     "SELECT COUNT(*) AS total_consultation_dentaire FROM analytics.fact_dentists", {}),
+    ("How many dental consultations have been conducted at MHM?",
+     "SELECT COUNT(*) AS total_dental_consultations FROM analytics.fact_dentists", {}),
+    ("Combien de consultations pédiatriques en 2026 ?",
+     "SELECT COUNT(*) AS pediatric_consultations FROM analytics.fact_pediatrics "
+     "WHERE created_at >= :start AND created_at < :end",
      {"start": "2026-01-01", "end": "2027-01-01"}),
-    ("Combien de femmes sont venues à Fianarantsoa le mois dernier ?",
-     "SELECT COUNT(*) AS admissions FROM analytics.v_visits "
-     "WHERE gender = :gender AND district ILIKE :place "
-     "AND visit_date >= :start AND visit_date < :end",
-     {"gender": "F", "place": "%Fianarantsoa%", "start": "2026-10-01", "end": "2026-11-01"}),
+    ("How many female generalist consultations were recorded in January 2026?",
+     "SELECT COUNT(*) AS female_generalist_consultations FROM analytics.fact_generalists "
+     "WHERE gender = :gender AND created_at >= :start AND created_at < :end",
+     {"gender": "F", "start": "2026-01-01", "end": "2026-02-01"}),
 )
 
 

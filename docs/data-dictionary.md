@@ -1,20 +1,23 @@
-# Dictionnaire de données (lecture humaine)
+# Dictionnaire de données
 
-La version lue par le programme est `config/data_dictionary.yaml` ; les définitions métier
-sont dans `config/metrics.yaml`. Ce document sert à les expliquer à l'équipe.
+La liste blanche et les descriptions utilisées par l'application sont dans
+[`config/data_dictionary.yaml`](../config/data_dictionary.yaml). Les définitions métier sont
+dans [`config/metrics.yaml`](../config/metrics.yaml).
 
-| Vue | Une ligne = | Date de référence |
+| Vue | Grain | Date |
 |---|---|---|
-| `analytics.v_patients` | un patient non supprimé (`deleted = 0`) | `created_date` |
-| `analytics.v_admissions` | une admission = une visite | `admission_date` |
-| `analytics.v_generalist_consultations` | une consultation de médecine générale | `consultation_date` |
-| `analytics.v_dismissals` | une sortie ; `patient_dead` = décès | `dismissal_date` |
+| `analytics.fact_obstetricals` | Consultation obstétricale | `created_at` |
+| `analytics.fact_pediatrics` | Consultation pédiatrique | `created_at` |
+| `analytics.fact_generalists` | Consultation de médecine générale | `created_at` |
+| `analytics.fact_o_t` | Consultation/prestation d'ergothérapie | `created_at` |
+| `analytics.fact_ultrasounds` | Examen/prestation d'échographie | `created_at` |
+| `analytics.fact_dentists` | Consultation dentaire | `created_at` |
+| `analytics.fact_labworks` | Enregistrement de laboratoire | `created_at` |
 
-Toutes les dates viennent de `created_at`. Les 13 tranches d'âge : 0-5, 6-11, 12-17, 18-23,
-24-29, 30-35, 36-41, 42-46, 47-52, 53-58, 59-64, 65-70, plus de 70.
+Les colonnes exactes et les règles de filtrage sont maintenues dans le dictionnaire et
+les scripts SQL correspondants sous `data/analytics/views/`. `patient_id` ne peut être
+utilisé que dans un agrégat `COUNT`; le SQL généré ne peut pas le retourner. `gender`
+est normalisé en `M`, `F` ou `NULL`.
 
-## Points ouverts (à valider avec le project manager)
-- « Guéri » n'a pas de définition : le chatbot refuse ces questions.
-- Les consultations dentaires, internes, externes et pédiatriques n'ont pas encore de vue.
-- La colonne `outcome` est peu renseignée après juin 2026.
-- Les noms de colonnes de `public.*` utilisés dans les vues sont à vérifier.
+La vue technique `analytics.v_data_freshness` agrège les dates minimales et maximales des
+vues métier; elle n'est pas ajoutée à la liste accessible au chatbot.

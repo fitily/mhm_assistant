@@ -42,23 +42,31 @@ def _month_label(year: int, month: int) -> str:
     return f"{_MONTHS[month - 1]} {year}"
 
 
-def _count(defn: KpiDef, start: dt.date, end: dt.date) -> int:
+def _source(defn: KpiDef) -> tuple[str, str, str]:
     meta = approved_views().get((defn.schema.casefold(), defn.view.casefold()))
     if meta is None or defn.date_column.casefold() not in {c.casefold() for c in meta.get("columns", {})}:
         raise ConfigurationError(f"Indicateur {defn.key} : vue ou colonne absente du dictionnaire.")
-    col = defn.date_column
-    sql = f"SELECT COUNT(*) FROM {defn.schema}.{defn.view} WHERE {col} >= :start AND {col} < :end"
+    return defn.schema, defn.view, defn.date_column
+
+
+def _count(defn: KpiDef, start: dt.date, end: dt.date) -> int:
+    schema, view, column = _source(defn)
+    sql = f"SELECT COUNT(*) FROM {schema}.{view} WHERE {column} >= :start AND {column} < :end"
     _, rows, _ = db.query(sql, {"start": start, "end": end})
     return int(rows[0][0])
 
 
-def _latest_data_date() -> dt.date | None:
-    from app.domain.sql.executor import data_range  # import tardif : évite de charger sqlglot au démarrage
-    try:
-        rng = data_range()
-    except Exception:  # noqa: BLE001 — information facultative
+def _latest_data_date(defn: KpiDef) -> dt.date | None:
+    schema, view, column = _source(defn)
+    _, rows, _ = db.query(f"SELECT MAX({column}) FROM {schema}.{view}")
+    if not rows or rows[0][0] is None:
         return None
-    return rng[1] if rng else None
+    latest = rows[0][0]
+    if isinstance(latest, dt.datetime):
+        return latest.astimezone(get_settings().tz).date() if latest.tzinfo else latest.date()
+    if isinstance(latest, dt.date):
+        return latest
+    raise TypeError(f"Date de fraîcheur invalide pour l'indicateur {defn.key}.")
 
 
 def _rolling(defn: KpiDef, today: dt.date, latest: dt.date | None) -> KpiValue:
@@ -81,10 +89,10 @@ def _monthly(defn: KpiDef, today: dt.date, latest: dt.date | None) -> KpiValue:
 
 
 def _compute(today: dt.date) -> list[KpiValue]:
-    latest = _latest_data_date()
     results = []
     for defn in kpis.get_kpi_defs():
         try:
+            latest = _latest_data_date(defn)
             fn = _rolling if defn.kind == "rolling_7_days" else _monthly
             results.append(fn(defn, today, latest))
         except Exception as exc:  # noqa: BLE001 — un indicateur en panne ne bloque pas les autres

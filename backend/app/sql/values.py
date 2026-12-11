@@ -11,9 +11,9 @@ import re
 from app.infrastructure.db import analytics as db
 
 _cache: dict[str, list[str]] = {}
-_VIEW_OK = re.compile(r"^analytics\.v_[a-z_]+$")
+_VIEW_OK = re.compile(r"^analytics\.(?:v_|fact_)[a-z_]+$")
 _COL_OK = re.compile(r"^[a-z_]+$")
-_VIEW_IN_SQL = re.compile(r"\banalytics\.(v_[a-z_]+)", re.I)
+_VIEW_IN_SQL = re.compile(r"\banalytics\.((?:v_|fact_)[a-z_]+)", re.I)
 
 GENDER_ALIASES = {
     "m": "M", "male": "M", "males": "M", "masculin": "M", "homme": "M", "hommes": "M",
@@ -93,7 +93,7 @@ _DISTINCT_CAT = re.compile(
 
 def fix_count_distinct(sql: str) -> tuple[str, str | None]:
     """COUNT(DISTINCT gender) AS distinct_patients compte des valeurs (1), pas des patients.
-    - alias contenant « patient » : remplacé par COUNT(DISTINCT patient_key) ;
+    - alias contenant « patient » : remplacé par COUNT(DISTINCT patient_id) ;
     - alias qui nomme la colonne (nb_districts) : conservé, c'est une question légitime ;
     - sinon : erreur pour une nouvelle tentative du LLM."""
     error: str | None = None
@@ -105,9 +105,9 @@ def fix_count_distinct(sql: str) -> tuple[str, str | None]:
         if any(stem in low for stem in _CATEGORY_STEMS[col]):
             return m.group(0)
         if "patient" in low:
-            return f"COUNT(DISTINCT patient_key) AS {alias}"
+            return f"COUNT(DISTINCT patient_id) AS {alias}"
         error = error or (f"COUNT(DISTINCT {col}) compte les valeurs de {col}, pas des patients. "
-                          "Pour compter des patients, utilise COUNT(DISTINCT patient_key).")
+                          "Pour compter des patients, utilise COUNT(DISTINCT patient_id).")
         return m.group(0)
 
     return _DISTINCT_CAT.sub(repl, sql), error

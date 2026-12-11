@@ -41,7 +41,7 @@ let syncTimer = null
 // Indicateurs clés (GET /v1/kpis). Un indicateur en panne s'affiche « Unavailable » sans bloquer les autres.
 const kpis = ref([])
 const kpiState = ref('loading') // loading | ready | error
-const KPI_SKELETON = ['new_patients_7d', 'admissions_7d', 'visits_last_month']
+const KPI_SKELETON = ['new_obstetrical_7d', 'dentists_7d', 'pediatric_last_month']
 
 async function loadKpis() {
   kpiState.value = 'loading'

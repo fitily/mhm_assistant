@@ -14,6 +14,7 @@ from functools import lru_cache
 import yaml
 
 from app.core.config import get_settings
+from app.core.dictionary import approved_views
 from app.core.errors import ConfigurationError
 
 KINDS = frozenset({"rolling_7_days", "monthly_trend"})
@@ -40,6 +41,7 @@ def get_kpi_defs() -> tuple[KpiDef, ...]:
         raw = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).get("kpis") or []
     except yaml.YAMLError as exc:
         raise ConfigurationError(f"Fichier des indicateurs illisible : {exc}") from None
+    views = approved_views()
     defs, seen = [], set()
     for item in raw:
         try:
@@ -54,6 +56,14 @@ def get_kpi_defs() -> tuple[KpiDef, ...]:
             raise ConfigurationError(f"Type d'indicateur inconnu pour {key} : {kind!r}")
         if not (_IDENT_RE.match(schema) and _IDENT_RE.match(view) and _IDENT_RE.match(column)):
             raise ConfigurationError(f"Vue ou colonne invalide pour l'indicateur {key}.")
+        meta = views.get((schema.casefold(), view.casefold()))
+        if meta is None:
+            raise ConfigurationError(f"Vue non approuvée pour l'indicateur {key} : {schema}.{view}.")
+        columns = {name.casefold() for name in (meta.get("columns") or {})}
+        if column.casefold() not in columns or str(meta.get("date_column", "")).casefold() != column.casefold():
+            raise ConfigurationError(
+                f"Colonne de date absente ou incohérente pour l'indicateur {key} : {column}."
+            )
         seen.add(key)
         defs.append(KpiDef(key, label, kind, schema, view, column))
     return tuple(defs)
