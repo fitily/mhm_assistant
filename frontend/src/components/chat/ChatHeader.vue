@@ -1,6 +1,7 @@
 <script setup>
 defineProps({
   fullscreen: { type: Boolean, default: false },
+  showFullscreenToggle: { type: Boolean, default: true }, // faux sur mobile : le chat y a une taille fixe (tout l'écran)
   showHistoryToggle: { type: Boolean, default: false }, // historique disponible (plein écran ou mobile)
   historyOpen: { type: Boolean, default: false },
 })
@@ -41,6 +42,7 @@ defineEmits(['minimize', 'toggle-fullscreen', 'close', 'toggle-history'])
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M5 11h14v2H5z"/></svg>
       </button>
       <button
+        v-if="showFullscreenToggle"
         type="button"
         :title="fullscreen ? 'Revenir au mode bulle' : 'Ouvrir en plein écran'"
         :aria-label="fullscreen ? 'Revenir au mode bulle' : 'Ouvrir en plein écran'"

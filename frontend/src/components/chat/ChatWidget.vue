@@ -41,7 +41,7 @@ function handleEscape() {
     closeHistory()
     return
   }
-  if (isFullscreen.value) {
+  if (isFullscreen.value && !isMobile.value) {
     isFullscreen.value = false
     return
   }
@@ -62,6 +62,7 @@ function handleEscape() {
       >
         <ChatHeader
           :fullscreen="isFullscreen"
+          :show-fullscreen-toggle="!isMobile"
           :show-history-toggle="historyAvailable"
           :history-open="showHistory"
           @toggle-history="historyOpen = !historyOpen"
