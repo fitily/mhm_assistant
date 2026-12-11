@@ -4,7 +4,12 @@ from fastapi.testclient import TestClient
 
 from app.core import security
 from app.core.config import get_settings
-from app.core.errors import ConfigurationError, SupersetAuthError, SupersetRejected, SupersetUnavailable
+from app.core.errors import (
+    ConfigurationError,
+    SupersetAuthError,
+    SupersetRejected,
+    SupersetUnavailable,
+)
 from app.main import create_app
 from app.services import auth_service, superset_service
 
