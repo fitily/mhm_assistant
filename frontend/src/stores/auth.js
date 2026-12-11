@@ -4,9 +4,18 @@ import { ROLE_ADMIN, ROLE_DOCTOR, roleLabel } from '@/utils/roles'
 
 const KEY = 'mhm_auth'
 
+// La session est gardée dans sessionStorage : propre à chaque onglet. Avec localStorage (partagé par tous les onglets du
+// navigateur), se connecter en « doctor » dans un onglet remplaçait la connexion « admin » d'un autre onglet.
+// L'ancienne entrée partagée est supprimée : sinon un jeton resterait indéfiniment lisible par tous les onglets.
+try {
+  localStorage.removeItem(KEY)
+} catch {
+  /* stockage indisponible : sans effet */
+}
+
 function load() {
   try {
-    return JSON.parse(localStorage.getItem(KEY)) || null
+    return JSON.parse(sessionStorage.getItem(KEY)) || null
   } catch {
     return null
   }
@@ -30,12 +39,12 @@ export const useAuthStore = defineStore('auth', {
       const { token, user } = await api.login(username.trim(), password)
       this.token = token
       this.user = user
-      localStorage.setItem(KEY, JSON.stringify({ token, user }))
+      sessionStorage.setItem(KEY, JSON.stringify({ token, user }))
     },
     logout() {
       this.token = null
       this.user = null
-      localStorage.removeItem(KEY)
+      sessionStorage.removeItem(KEY)
     },
   },
 })
