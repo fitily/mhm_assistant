@@ -47,6 +47,8 @@ function handleEscape() {
             :active-id="chat.activeConversationId"
             @new="chat.startConversation()"
             @select="chat.selectConversation($event)"
+            @rename="chat.renameConversation($event.id, $event.title)"
+            @delete="chat.removeFromHistory($event)"
           />
           <ChatConversation :fullscreen="isFullscreen" />
         </div>

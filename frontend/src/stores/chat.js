@@ -6,6 +6,7 @@ import { useDashboardStore } from './dashboards'
 const KEY = 'mhm_chat'
 const MAX_CONVERSATIONS = 20
 const MAX_MESSAGES_PER_CONVERSATION = 100
+export const MAX_TITLE_LENGTH = 80
 const EMPTY_MESSAGES = []
 let counter = 0
 
@@ -25,6 +26,7 @@ function makeConversation(sessionId = newSessionId(), messages = []) {
     id: sessionId,
     sessionId,
     title: titleFromMessages(messages),
+    titleLocked: false, // true : titre choisi par l'utilisateur (le titre automatique ne le remplace plus)
     messages: messages.slice(-MAX_MESSAGES_PER_CONVERSATION),
     updatedAt: messages.at(-1)?.time || Date.now(),
   }
@@ -48,6 +50,7 @@ function load() {
             title: typeof conversation.title === 'string' && conversation.title.trim()
               ? conversation.title
               : titleFromMessages(messages),
+            titleLocked: conversation.titleLocked === true,
             messages,
             updatedAt: Number(conversation.updatedAt) || Date.now(),
           }
@@ -176,6 +179,19 @@ export const useChatStore = defineStore('chat', {
       this.open()
       this.persist()
     },
+    /**
+     * Renomme une conversation (titre nettoyé : espaces superflus retirés, 80 caractères au plus).
+     * Retourne false si le titre est vide ou si la conversation n'existe pas. L'ordre de l'historique ne change pas.
+     */
+    renameConversation(id, title) {
+      const conversation = this.conversations.find((item) => item.id === id)
+      const clean = String(title ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE_LENGTH).trimEnd()
+      if (!conversation || !clean) return false
+      conversation.title = clean
+      conversation.titleLocked = true
+      this.persist()
+      return true
+    },
     deleteConversation(id) {
       const conversation = this.conversations.find((item) => item.id === id)
       if (!conversation) return
@@ -188,6 +204,12 @@ export const useChatStore = defineStore('chat', {
         this.activeConversationId = null
       }
       this.persist()
+    },
+    /** Suppression depuis l'historique : si la conversation active disparaît, on repart d'une conversation vide. */
+    removeFromHistory(id) {
+      const wasActive = this.activeConversationId === id
+      this.deleteConversation(id)
+      if (wasActive) this.startConversation()
     },
     closeCurrent() {
       this.deleteConversation(this.activeConversationId)
@@ -229,7 +251,9 @@ export const useChatStore = defineStore('chat', {
           content,
           time: Date.now(),
         })
-        if (isFirstQuestion) conversation.title = titleFromMessages(conversation.messages)
+        if (isFirstQuestion && !conversation.titleLocked) {
+          conversation.title = titleFromMessages(conversation.messages)
+        }
       }
       conversation.updatedAt = Date.now()
       this.loadingConversationIds.push(conversation.id)
