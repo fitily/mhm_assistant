@@ -1,14 +1,28 @@
 <script setup>
 defineProps({
   fullscreen: { type: Boolean, default: false },
+  showHistoryToggle: { type: Boolean, default: false }, // historique disponible (plein écran ou mobile)
+  historyOpen: { type: Boolean, default: false },
 })
 
-defineEmits(['minimize', 'toggle-fullscreen', 'close'])
+defineEmits(['minimize', 'toggle-fullscreen', 'close', 'toggle-history'])
 </script>
 
 <template>
   <header class="header">
     <div class="title">
+      <button
+        v-if="showHistoryToggle"
+        type="button"
+        class="history-toggle"
+        :title="historyOpen ? 'Masquer l\'historique' : 'Afficher l\'historique'"
+        :aria-label="historyOpen ? 'Masquer l\'historique des conversations' : 'Afficher l\'historique des conversations'"
+        :aria-expanded="historyOpen"
+        aria-controls="chat-history"
+        @click="$emit('toggle-history')"
+      >
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm0 2v12h4V6H4Zm6 0v12h10V6H10Z"/></svg>
+      </button>
       <span class="avatar" aria-hidden="true">
         <img src="/images/iambovo-icon.jpeg" alt="" />
       </span>
@@ -100,7 +114,23 @@ defineEmits(['minimize', 'toggle-fullscreen', 'close'])
   background: transparent;
   color: #fff;
 }
-.actions button:hover {
+.actions button:hover,
+.history-toggle:hover {
   background: rgba(255, 255, 255, 0.2);
+}
+.history-toggle {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  margin-left: -6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #fff;
+}
+.history-toggle[aria-expanded='true'] {
+  background: rgba(255, 255, 255, 0.16);
 }
 </style>

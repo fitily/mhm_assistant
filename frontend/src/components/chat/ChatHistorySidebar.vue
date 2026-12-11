@@ -6,8 +6,9 @@ import { MAX_WIDTH, MIN_WIDTH, useSidebarResize } from '@/composables/useSidebar
 defineProps({
   conversations: { type: Array, required: true },
   activeId: { type: String, default: null },
+  drawer: { type: Boolean, default: false }, // mobile : tiroir par-dessus la conversation, avec bouton de fermeture
 })
-defineEmits(['new', 'select', 'rename', 'delete'])
+defineEmits(['new', 'select', 'rename', 'delete', 'close'])
 
 const { width, resizing, startResize, moveResize, endResize, keyResize, resetWidth } = useSidebarResize()
 
@@ -33,17 +34,23 @@ onBeforeUnmount(() => {
 
 <template>
   <aside
+    id="chat-history"
     class="history"
-    :class="{ resizing }"
+    :class="{ resizing, drawer }"
     :style="{ '--history-width': width + 'px' }"
     aria-label="Historique des conversations"
   >
     <div class="history-heading">
       <h2>Conversations</h2>
-      <button type="button" class="new-chat" @click="$emit('new')">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6V5Z"/></svg>
-        New
-      </button>
+      <div class="heading-actions">
+        <button type="button" class="new-chat" @click="$emit('new')">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6V5Z"/></svg>
+          New
+        </button>
+        <button v-if="drawer" type="button" class="close-history" aria-label="Fermer l'historique" @click="$emit('close')">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="m6.400 5 5.600 5.600L17.600 5 19 6.400 13.400 12l5.600 5.600-1.400 1.400-5.600-5.600L6.400 19 5 17.600 10.600 12 5 6.400 6.400 5Z"/></svg>
+        </button>
+      </div>
     </div>
 
     <p v-if="!conversations.length" class="empty-history">
@@ -65,6 +72,7 @@ onBeforeUnmount(() => {
     </nav>
 
     <div
+      v-if="!drawer"
       class="resize-handle"
       role="separator"
       aria-orientation="vertical"
@@ -102,6 +110,24 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 18px;
+}
+.heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.close-history {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--mhm-slate);
+}
+.close-history:hover {
+  background: var(--mhm-blue-50);
 }
 .history-heading h2 {
   margin: 0;
@@ -162,22 +188,16 @@ onBeforeUnmount(() => {
   background: var(--mhm-blue);
 }
 
-@media (max-width: 640px) {
-  .history {
-    width: 100%;
-    height: 170px;
-    padding: 12px 14px;
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
-  }
-  .resize-handle {
-    display: none; /* redimensionnement désactivé sur mobile */
-  }
-  .history-heading {
-    margin-bottom: 8px;
-  }
-  .conversation-list {
-    gap: 2px;
-  }
+/* Mobile : tiroir à gauche par-dessus la conversation (jamais en permanence), largeur adaptée à l'écran */
+.history.drawer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 20;
+  width: min(86vw, 330px);
+  padding: 16px 14px calc(16px + env(safe-area-inset-bottom));
+  border-right: 1px solid var(--border);
+  box-shadow: 8px 0 32px rgba(15, 40, 80, 0.22);
 }
 </style>

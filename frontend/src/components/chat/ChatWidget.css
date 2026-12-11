@@ -69,13 +69,54 @@
   transform-origin: center;
 }
 .layout {
+  position: relative; /* le tiroir mobile se place par rapport à la zone de conversation */
   display: flex;
   flex: 1;
   min-height: 0;
-  flex-direction: column;
-}
-.layout.fullscreen {
   flex-direction: row;
+}
+.history-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  background: rgba(15, 30, 55, 0.4);
+}
+
+/* Ordinateur : la barre latérale glisse, la conversation reprend toute la place à la fermeture */
+.history-slide-enter-active,
+.history-slide-leave-active {
+  overflow: hidden;
+  transition: margin-left 0.22s ease, opacity 0.22s ease;
+}
+.history-slide-enter-from,
+.history-slide-leave-to {
+  margin-left: calc(-1 * var(--history-width, 270px));
+  opacity: 0;
+}
+/* Mobile : tiroir qui arrive de la gauche, fond assombri */
+.drawer-enter-active,
+.drawer-leave-active,
+.fade-enter-active,
+.fade-leave-active {
+  transition: transform 0.22s ease, opacity 0.22s ease;
+}
+.drawer-enter-from,
+.drawer-leave-to {
+  transform: translateX(-100%);
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .history-slide-enter-active,
+  .history-slide-leave-active,
+  .drawer-enter-active,
+  .drawer-leave-active,
+  .fade-enter-active,
+  .fade-leave-active {
+    transition: none;
+  }
 }
 
 .pop-enter-active,
@@ -99,9 +140,6 @@
     width: 100%;
     height: 100dvh;
     border-radius: 0;
-  }
-  .layout.fullscreen {
-    flex-direction: column;
   }
 }
 
