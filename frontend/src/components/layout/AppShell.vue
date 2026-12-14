@@ -1,7 +1,8 @@
 <script setup>
 // Cadre commun des pages connectées : menu (selon le rôle), identité de l'utilisateur, contenu.
-// Bureau : menu latéral fixe. Mobile : bandeau en haut, menu défilant horizontalement.
-import { computed } from 'vue'
+// Bureau : menu latéral replié (logo seul), déplié au survol du logo, replié quand la souris quitte la barre.
+// Mobile : bandeau en haut, menu défilant horizontalement (pas de repli).
+import { computed, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { useChatStore } from '@/stores/chat'
 import { navFor } from '@/utils/navigation'
@@ -11,12 +12,27 @@ import AppIcon from '@/components/ui/AppIcon.vue'
 const auth = useAuthStore()
 const chat = useChatStore()
 const items = computed(() => navFor(auth.role))
+
+// Menu déplié : survol du logo (souris) ou focus clavier dans la barre ; replié quand la souris ou le focus la quitte.
+const open = ref(false)
+const collapse = () => (open.value = false)
+function onFocusOut(event) {
+  if (!event.currentTarget.contains(event.relatedTarget)) collapse()
+}
 </script>
 
 <template>
   <div class="shell">
-    <aside class="sidebar">
-      <RouterLink :to="{ name: 'home' }" class="brand" aria-label="Home">
+    <!-- Colonne de largeur fixe (menu replié) : le menu déplié se superpose au contenu sans le déplacer -->
+    <div class="sidebar-slot">
+    <aside
+      class="sidebar"
+      :class="{ open }"
+      @mouseleave="collapse"
+      @focusin="open = true"
+      @focusout="onFocusOut"
+    >
+      <RouterLink :to="{ name: 'home' }" class="brand" aria-label="Home" @mouseenter="open = true">
         <BrandLogo :size="70" />
       </RouterLink>
 
@@ -45,6 +61,7 @@ const items = computed(() => navFor(auth.role))
         </div>
       </div>
     </aside>
+    </div>
 
     <main class="main">
       <div class="main-inner"><slot /></div>
@@ -186,6 +203,57 @@ const items = computed(() => navFor(auth.role))
   max-width: var(--content-max);
   margin: 0 auto;
   padding: clamp(20px, 2.4vw, 32px) var(--page-gutter) 120px; /* marge basse : la bulle de chat ne masque rien */
+}
+
+/* Mobile / tablette : la colonne n'existe pas, le bandeau (aside) reste dans la grille comme avant */
+.sidebar-slot {
+  display: contents;
+}
+
+/* Bureau : barre repliée (logo seul), dépliée au survol du logo */
+@media (min-width: 901px) {
+  .shell {
+    --rail: 124px; /* logo (≈ 95 px de large) + marges */
+    grid-template-columns: var(--rail) minmax(0, 1fr);
+  }
+  .sidebar-slot {
+    display: block;
+    position: relative;
+    z-index: 30;
+  }
+  .sidebar {
+    width: var(--rail);
+    overflow: hidden;
+    transition: width 0.28s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.28s ease;
+  }
+  .sidebar.open {
+    width: 248px;
+    box-shadow: 12px 0 32px rgba(15, 40, 80, 0.14);
+  }
+  .brand {
+    justify-content: flex-start; /* le logo ne bouge pas pendant l'ouverture */
+  }
+  /* largeur fixe : les textes ne se réorganisent pas pendant l'animation de la barre */
+  .nav,
+  .side-bottom {
+    width: 218px;
+    opacity: 0;
+    visibility: hidden; /* replié : rien n'est visible ni atteignable au clavier */
+    transition: opacity 0.15s ease, visibility 0s linear 0.15s;
+  }
+  .sidebar.open .nav,
+  .sidebar.open .side-bottom {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.22s ease 0.1s, visibility 0s;
+  }
+}
+@media (min-width: 901px) and (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .nav,
+  .side-bottom {
+    transition: none !important;
+  }
 }
 
 @media (max-width: 900px) {
