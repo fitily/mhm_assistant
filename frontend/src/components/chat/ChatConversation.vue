@@ -43,7 +43,7 @@ watch(
         <div class="empty-icon" aria-hidden="true">
           <img src="/images/iambovo-icon.jpeg" alt="" />
         </div>
-        <h3>Hello, how can I help you today.</h3>
+        <h3>{{ auth.greetingName ? `Hello ${auth.greetingName}, how can I help you today?` : 'Hello, how can I help you today?' }}</h3>
         <p v-if="auth.isAdmin">You can ask questions about MHM data and the Quality Metrics (QM) documents.</p>
         <p v-else>You can ask questions about the MHM Quality Metrics (QM) documents.</p>
         <div class="suggestions">

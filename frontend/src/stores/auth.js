@@ -29,6 +29,14 @@ export const useAuthStore = defineStore('auth', {
   getters: {
     isAuthenticated: (state) => !!state.token,
     displayName: (state) => state.user?.name || state.user?.email || 'Utilisateur',
+    // Nom pour s'adresser à l'utilisateur : « Dr Finiavana » pour un médecin (sans doubler un « Dr » déjà présent dans le
+    // nom), le nom seul pour un autre profil. Vide si le nom est inconnu (l'e-mail n'est pas affiché dans un message d'accueil).
+    greetingName: (state) => {
+      const name = (state.user?.name || '').trim()
+      if (!name) return ''
+      const alreadyTitled = /^dr\.?(\s|$)/i.test(name)
+      return state.user?.role === ROLE_DOCTOR && !alreadyTitled ? `Dr ${name}` : name
+    },
     role: (state) => state.user?.role || null,
     isAdmin: (state) => state.user?.role === ROLE_ADMIN,
     isDoctor: (state) => state.user?.role === ROLE_DOCTOR,
